@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { LegalLinks } from "@/components/LegalLinks";
 import { LogoMark, Wordmark } from "@/components/Logo";
 import { btn, card } from "@/components/ui/styles";
 import { Link, redirect } from "@/i18n/navigation";
@@ -52,6 +53,7 @@ export default async function Landing({ params }: { params: Promise<{ locale: st
           </li>
         ))}
       </ul>
+      <LegalLinks className="mt-8 text-center text-xs text-cocoa" />
     </main>
   );
 }

@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:db": "bash scripts/test-db.sh"
+    "test:db": "bash scripts/test-db.sh",
+    "db:setup-sql": "bash scripts/build-setup-sql.sh"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

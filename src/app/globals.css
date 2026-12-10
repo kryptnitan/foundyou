@@ -142,3 +142,12 @@ h3,
     transform: scale(1);
   }
 }
+
+/* Chart-only colors: darker steps of the mode hues (validated: lightness band, CVD ΔE ≥ 18 on surface) */
+@theme {
+  --color-chart-friends: #e0a800;
+  --color-chart-dating: #e03e6e;
+  --color-chart-talk: #2f86e6;
+  --color-chart-main: #e85544;
+  --color-chart-track: #f3ead8;
+}

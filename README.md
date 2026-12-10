@@ -6,9 +6,8 @@ FoundYou is a global, mobile-first stranger-chat app for friendship, dating and 
 Get matched 1:1 with a random person. If you **both** tap **Keep**, the chat becomes a
 permanent DM you can find again by username. Otherwise it disappears.
 
-> Status: **M3 complete**: tap **Keep**; when both people keep a chat it becomes a permanent DM.
-> Chats list with search, unread badges, pin / mute / archive / remove, read receipts and online status.
-> Next: **M4**, safety: AI moderation, reports, blocks and an admin dashboard.
+> Status: **M4 complete**: admin dashboard (live stats, growth, engagement, audience, users with
+> suspend / ban / reinstate, feature switches) plus launch prep. **Ready to go live.**
 
 ## Stack
 
@@ -30,9 +29,9 @@ window), sign up as two users, pick the same mode and tap **Find someone** in bo
 
 ## Connect Supabase
 
-1. Create a project at [supabase.com](https://supabase.com).
-2. **SQL Editor** → paste and run `supabase/migrations/20261210000001_init.sql`
-   (or `supabase db push` with the Supabase CLI).
+1. Create a project at [supabase.com](https://supabase.com) (region: **West EU (Ireland)**).
+2. **SQL Editor** → paste ALL of `supabase/setup.sql` → **Run**. It contains every migration in order
+   (regenerate it with `pnpm db:setup-sql` after adding a migration).
 3. **Authentication → Sign In / Providers → Email**: keep Email enabled. Sign-ups are created
    server-side and pre-confirmed, so "Confirm email" can stay on.
 4. Copy `.env.example` to `.env.local` and fill in `NEXT_PUBLIC_SUPABASE_URL`,
@@ -50,17 +49,40 @@ Add `https://YOUR-DOMAIN/auth/callback` to the redirect allow-list, then set
 
 1. Create a Redis database at [upstash.com](https://upstash.com) (pick the region closest to your Vercel region).
 2. Copy the **REST URL** and **REST token** into `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`.
-3. Supabase → **SQL Editor** → run `supabase/migrations/20261210000002_realtime.sql`
-   (lets each user receive events on their own private channel only), then
-   `supabase/migrations/20261210000003_keep_and_dms.sql` (Keep + DMs).
+3. (Already included in `supabase/setup.sql`: the realtime channel rules and Keep/DM functions.)
 
 Production refuses to start matching without Redis: an in-memory queue can't pair users across serverless instances.
 
 ## Deploy to Vercel
 
-1. Import the GitHub repo in Vercel (framework: Next.js, defaults are fine).
+1. Import the GitHub repo in Vercel (framework: Next.js, defaults are fine). `vercel.json` pins the
+   server region to Dublin (`dub1`), next to Supabase and Upstash in Ireland.
 2. **Settings → Environment Variables**: add everything from `.env.example` that you've filled in.
-3. Deploy. Production refuses to start without Supabase keys (so you can't accidentally ship demo mode).
+   At minimum: the 3 Supabase values, the 2 Upstash values, `FOUNDYOU_ADMIN_USERNAMES`.
+3. Deploy. Production refuses to start without Supabase and Redis keys (so you can't accidentally ship demo mode).
+4. Sign up with the username in `FOUNDYOU_ADMIN_USERNAMES`; open **Profile → Admin dashboard**.
+
+## Admin dashboard (`/admin`)
+
+Only active admins can open it (everyone else gets a 404). It shows:
+- **Live now**: people online, people in random chats, queue per mode (refreshes every 10 s)
+- **Growth**: total / new / active users, sign-ups per day (30 days)
+- **Engagement**: chats per day, keep rate, average chat length, connections, DMs
+- **Audience**: top countries, languages, interests, age groups (buckets only), favourite mode, profile completion
+- **Users**: search, filter by status, chats / kept / DMs per user, suspend / ban / reinstate (logged, with notes)
+- **Settings**: feature switches, system info
+
+Admins never see message content or dates of birth. The admin area is English-only.
+
+## Parked for later (by decision, to grow users first)
+
+- AI moderation of random chats
+- Scam warnings (links, phone numbers, money/crypto requests)
+- In-app block & report (the database tables and rules already exist)
+- Auto-suspend after repeated reports
+- Account deletion / data export from the app (handled by email for now)
+- Password reset by email
+- Translated legal pages (English for now)
 
 ## Scripts
 
@@ -86,7 +108,7 @@ Production refuses to start matching without Redis: an in-memory queue can't pai
 - **Private data stays private.** DOB and dating preferences live in `profile_private`, readable only by
   the owner. Not even admins can read it through the API.
 
-See `supabase/tests/`: 68 SQL checks, plus `tests/unit/match-store.test.ts` for the matching rules.
+See `supabase/tests/`: 87 SQL checks, plus `tests/unit/match-store.test.ts` for the matching rules.
 
 ## Project layout
 
@@ -104,6 +126,9 @@ src/server/chat/          Random-chat service behind /api/chat/[action] (incl. K
 src/server/dm/            DM service behind /api/dm/[action]
 src/components/chat/      Chat screen: searching, room, bubbles, dialogs, Keep
 src/components/dm/        Chats list + DM screen
+src/components/admin/     Admin dashboard (overview, charts, users, switches)
+src/server/admin/         Admin service behind /api/admin/[action]
+src/content/legal.ts      Terms / Privacy / Community Guidelines (English drafts)
 tests/unit/               Vitest
 ```
 
@@ -112,7 +137,7 @@ tests/unit/               Vitest
 - [x] **M1**: Setup, design tokens, branding, i18n, auth, 18+ gate, profiles
 - [x] **M2**: Mode-based random matching + ephemeral chat
 - [x] **M3**: Mutual Keep, Connections, DMs, search
-- [ ] **M4**: Safety: AI moderation, reports, blocks, rate limits, admin dashboard
+- [x] **M4**: Admin dashboard + launch prep (safety features parked, see above)
 - [ ] **M5**: Push notifications, PWA install, translation, legal pages, polish, deploy
 
 Translations other than English were drafted by AI. Have native speakers review them before launch.

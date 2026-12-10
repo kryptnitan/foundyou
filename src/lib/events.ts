@@ -18,6 +18,8 @@ export type ServerEvent =
   | { type: "dm_typing"; threadId: string }
   | { type: "dm_reaction"; threadId: string; msgId: string; userId: string; emoji: string | null }
   | { type: "dm_read"; threadId: string; at: number; by: string }
-  | { type: "dm_removed"; threadId: string };
+  | { type: "dm_removed"; threadId: string }
+  // account
+  | { type: "account"; status: "suspended" | "banned" };
 
 export type EndReason = "skipped" | "left" | "disconnected";

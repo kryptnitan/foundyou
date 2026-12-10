@@ -34,7 +34,11 @@
 - Keep: content reaches Postgres ONLY via `keep_session()` (service role, idempotent). Ended chats are held in Redis for the 10-min keep window only if someone tapped Keep; otherwise deleted at once. Kept pairs get a permanent (`+inf`) entry in the avoid set; `unavoid()` on connection removal.
 - DMs: reads/writes run as the user (RLS) via `src/server/backend/supabase.ts`; the demo backend mirrors the same membership rule (`membership()`).
 - Chat messages: render user text with `dir="auto"` so mixed-script messages read correctly.
+- Admin: `/admin` + `/api/admin/[action]` require `profile.role === 'admin'` (404 otherwise). `admin_*` SQL functions are service-role only and return aggregates/metadata — never message content or DOBs. Admin UI is English-only (strings still live in messages/*.json). Charts follow the dataviz skill: one series per chart, labelled bars, table view.
+- Flags: render country flags with `<Flag code>` (images), never emoji flags (Windows shows letters).
+- After adding a migration, run `pnpm db:setup-sql` to regenerate `supabase/setup.sql`.
 - Interests/languages are `text[]` columns on `profiles` (not join tables): simpler, and `&&` overlap is fast for matching.
 
 ## Milestones
-M1 setup/tokens/branding/i18n/auth/18+/profiles → M2 matching + ephemeral chat → M3 Keep/Connections/DMs/search → M4 safety/moderation/admin → M5 push/PWA/translate/polish/deploy.
+M1 setup/tokens/branding/i18n/auth/18+/profiles → M2 matching + ephemeral chat → M3 Keep/Connections/DMs/search → M4 admin dashboard + launch prep → go live → M5 push/PWA/translate/polish.
+Parked by the owner until there are enough users: AI moderation, scam warnings, block/report UI, auto-suspend (see README).

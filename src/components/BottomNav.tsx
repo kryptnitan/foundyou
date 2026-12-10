@@ -18,6 +18,7 @@ export function BottomNav({ me, unread }: { me: string; unread: number }) {
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Keep the unread badge fresh: new DMs, reads, new connections.
   useUserEvents(me, (e) => {
+    if (e.type === "account") return router.replace("/suspended");
     const relevant =
       (e.type === "dm_message" && e.msg.senderId !== me) || (e.type === "dm_read" && e.by === me) ||
       e.type === "kept" || e.type === "dm_removed";

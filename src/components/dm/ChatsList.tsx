@@ -5,7 +5,7 @@ import { Avatar } from "@/components/Avatar";
 import { btn, input } from "@/components/ui/styles";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
-import { flag } from "@/lib/flag";
+import { Flag } from "@/components/Flag";
 import { useUserEvents } from "@/lib/useUserEvents";
 import type { ThreadSummary } from "@/server/backend/types";
 import { dmApi } from "./api";
@@ -63,7 +63,7 @@ export function ChatsList({ me, initial }: { me: string; initial: ThreadSummary[
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             <span className="truncate font-display text-lg font-black" dir="ltr">@{th.partner.username}</span>
-            {th.partner.country && <span aria-hidden="true">{flag(th.partner.country)}</span>}
+            {th.partner.country && <Flag code={th.partner.country} />}
             {th.pinned && <span title={t("pinned")} aria-label={t("pinned")}>📌</span>}
             {th.muted && <span title={t("muted")} aria-label={t("muted")}>🔕</span>}
           </span>

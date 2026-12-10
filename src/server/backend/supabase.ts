@@ -5,6 +5,7 @@ import { supabaseAdmin, supabaseServer } from "../supabase/server";
 import type {
   Backend, DmMessage, DmPartner, PrivateProfile, Profile, PublicProfile, Result, ThreadDetail, ThreadSummary,
 } from "./types";
+import type { AdminAction, AdminOverview, AdminUser, FeatureFlag } from "@/lib/admin-types";
 
 const PROFILE_COLUMNS =
   "id, username, avatar_emoji, avatar_color, bio, country, interests, languages, hide_online, last_mode, role, status, username_changed_at, created_at";
@@ -284,6 +285,47 @@ export const supabaseBackend: Backend = {
     const sb = await supabaseServer();
     const { data, error } = await sb.rpc("remove_connection", { p_thread: threadId });
     return error ? null : (data as string);
+  },
+
+  // ── Admin: service role, after the caller verified the viewer is an admin.
+  async touchLastSeen(userId) {
+    await supabaseAdmin().from("profiles").update({ last_seen_at: new Date().toISOString() }).eq("id", userId);
+  },
+
+  async makeAdmin(userId) {
+    await supabaseAdmin().from("profiles").update({ role: "admin" }).eq("id", userId);
+  },
+
+  async adminOverview(tz) {
+    const { data, error } = await supabaseAdmin().rpc("admin_overview", { p_tz: tz });
+    if (error) throw new Error(`admin_overview: ${error.code}`);
+    return data as AdminOverview;
+  },
+
+  async adminUsers(q, status, limit, offset) {
+    const { data, error } = await supabaseAdmin().rpc("admin_users", { p_q: q, p_status: status, p_limit: limit, p_offset: offset });
+    if (error) throw new Error(`admin_users: ${error.code}`);
+    const rows = (data ?? []) as (AdminUser & { total: number })[];
+    return { users: rows.map(({ total: _t, ...u }) => (void _t, u)), total: rows[0]?.total ?? 0 };
+  },
+
+  async adminSetStatus(actorId, userId, status, note) {
+    const { error } = await supabaseAdmin().rpc("admin_set_status", { p_actor: actorId, p_user: userId, p_status: status, p_note: note });
+    return error ? { ok: false, error: "generic" } : { ok: true, data: undefined };
+  },
+
+  async adminRecentActions(limit) {
+    const { data } = await supabaseAdmin().rpc("admin_recent_actions", { p_limit: limit });
+    return (data ?? []) as AdminAction[];
+  },
+
+  async listFlags() {
+    const { data } = await supabaseAdmin().from("feature_flags").select("key, enabled").order("key");
+    return (data ?? []) as FeatureFlag[];
+  },
+
+  async setFlag(key, enabled) {
+    await supabaseAdmin().from("feature_flags").update({ enabled, updated_at: new Date().toISOString() }).eq("key", key);
   },
 };
 

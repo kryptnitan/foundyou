@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { RESERVED_USERNAMES } from "@/lib/constants";
 import { ageOn, usernameChangeAvailableAt } from "@/lib/validation";
 import type { Backend, DmMessage, PrivateProfile, Profile, Result, ThreadSummary } from "./types";
+import type { AdminAction, AdminOverview, AdminUser, Counted, FeatureFlag } from "@/lib/admin-types";
 
 /**
  * DEMO BACKEND — lets you run and click through FoundYou with zero setup.
@@ -17,10 +18,14 @@ type DemoUser = { id: string; email?: string; passwordHash: string };
 type DemoConnection = { id: string; low: string; high: string; status: "kept" | "removed"; createdAt: number };
 type DemoThread = { id: string; connectionId: string; createdAt: number };
 type DemoMember = { threadId: string; userId: string; pinned: boolean; archived: boolean; muted: boolean; lastReadAt: number | null };
+type DemoSession = { id: string; mode: Profile["last_mode"]; a: string; b: string; startedAt: number; endedAt: number | null; reason: string | null };
 type DemoDb = {
   users: DemoUser[]; profiles: Profile[]; private: PrivateProfile[];
   connections?: DemoConnection[]; threads?: DemoThread[]; members?: DemoMember[]; messages?: DmMessage[];
+  sessions?: DemoSession[]; lastSeen?: Record<string, number>; actions?: (AdminAction & { userId: string })[];
+  flags?: FeatureFlag[];
 };
+const DEFAULT_FLAGS = ["dark_mode", "dm_images", "donations", "rooms", "streaks", "translate", "voice_notes"];
 
 const FILE = path.join(process.cwd(), ".data", "demo-db.json");
 const COOKIE = "fy_demo_session";
@@ -33,7 +38,10 @@ function load(): Required<DemoDb> {
   } catch {
     db = { users: [], profiles: [], private: [] };
   }
-  return { connections: [], threads: [], members: [], messages: [], ...db };
+  return {
+    connections: [], threads: [], members: [], messages: [], sessions: [], lastSeen: {}, actions: [],
+    flags: DEFAULT_FLAGS.map((key) => ({ key, enabled: false })), ...db,
+  };
 }
 
 /** Mirrors the DB's is_thread_member(): member AND connection still kept. */
@@ -209,9 +217,18 @@ export const demoBackend: Backend = {
     return { id, username, avatar_emoji, avatar_color, bio, country, interests, languages };
   },
 
-  // Demo mode keeps no session history (matches live only in memory).
-  async recordSessionStart() {},
-  async recordSessionEnd() {},
+  // Session metadata (never content) for the admin dashboard.
+  async recordSessionStart(rec) {
+    const db = load();
+    db.sessions.push({ id: rec.id, mode: rec.mode, a: rec.a, b: rec.b, startedAt: rec.startedAt, endedAt: null, reason: null });
+    save(db);
+  },
+  async recordSessionEnd(id, _by, reason) {
+    const db = load();
+    const s = db.sessions.find((x) => x.id === id);
+    if (s && !s.endedAt) Object.assign(s, { endedAt: Date.now(), reason });
+    save(db);
+  },
 
   // ── Keep + DMs (same rules as supabase/migrations/20261210000003_keep_and_dms.sql)
 
@@ -253,6 +270,8 @@ export const demoBackend: Backend = {
     if (!ids.has(rec.id)) {
       db.messages.push({ id: rec.id, threadId: th.id, senderId: null, kind: "system", body: "kept", replyTo: null, at: Date.now(), reactions: {}, fromRandom: false });
     }
+    const sess = db.sessions.find((x) => x.id === rec.id);
+    if (sess) Object.assign(sess, { reason: "kept", endedAt: sess.endedAt ?? Date.now() });
     save(db);
     return th.id;
   },
@@ -349,5 +368,138 @@ export const demoBackend: Backend = {
     mem.conn.status = "removed";
     save(db);
     return mem.other.userId;
+  },
+
+  // ── Admin (same results as supabase/migrations/20261210000004_admin.sql)
+
+  async touchLastSeen(userId) {
+    const db = load();
+    db.lastSeen[userId] = Date.now();
+    const p = db.profiles.find((x) => x.id === userId);
+    if (p) (p as Profile & { last_seen_at?: string }).last_seen_at = new Date().toISOString();
+    save(db);
+  },
+
+  async makeAdmin(userId) {
+    const db = load();
+    const p = db.profiles.find((x) => x.id === userId);
+    if (p) p.role = "admin";
+    save(db);
+  },
+
+  async adminOverview(tz) {
+    const db = load();
+    const now = Date.now();
+    const dayKey = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(ms));
+    const today = dayKey(now);
+    const D7 = now - 7 * 864e5, D30 = now - 30 * 864e5, H24 = now - 864e5;
+    const created = (p: Profile) => Date.parse(p.created_at);
+    const seen = (p: Profile) => db.lastSeen[p.id] ?? 0;
+    const s7 = db.sessions.filter((x) => x.startedAt >= D7);
+    const dms = db.messages.filter((m) => m.senderId && !m.fromRandom);
+    const ended7 = s7.filter((x) => x.endedAt);
+    const count = <T,>(xs: T[], f: (x: T) => boolean) => xs.filter(f).length;
+    const top = (keys: string[]): Counted[] =>
+      Object.entries(keys.reduce<Record<string, number>>((a, k) => ((a[k] = (a[k] ?? 0) + 1), a), {}))
+        .map(([key, n]) => ({ key, n })).sort((a, b) => b.n - a.n).slice(0, 12);
+    const days = Array.from({ length: 30 }, (_, i) => dayKey(now - (29 - i) * 864e5));
+    const ages = db.private.map((p) => ageOn(p.dob));
+    return {
+      users: {
+        total: db.profiles.length, new_today: count(db.profiles, (p) => dayKey(created(p)) === today),
+        new_7d: count(db.profiles, (p) => created(p) >= D7), new_30d: count(db.profiles, (p) => created(p) >= D30),
+        active_24h: count(db.profiles, (p) => seen(p) >= H24), active_7d: count(db.profiles, (p) => seen(p) >= D7),
+        suspended: count(db.profiles, (p) => p.status === "suspended"), banned: count(db.profiles, (p) => p.status === "banned"),
+      },
+      chats: {
+        total: db.sessions.length, today: count(db.sessions, (x) => dayKey(x.startedAt) === today), d7: s7.length,
+        kept_7d: count(s7, (x) => x.reason === "kept"),
+        avg_seconds_7d: ended7.length ? Math.round(ended7.reduce((n, x) => n + (x.endedAt! - x.startedAt), 0) / ended7.length / 1000) : 0,
+        by_mode_7d: { friends: count(s7, (x) => x.mode === "friends"), dating: count(s7, (x) => x.mode === "dating"), talk: count(s7, (x) => x.mode === "talk") },
+        end_reasons_7d: {
+          skipped: count(s7, (x) => x.reason === "skipped"), left: count(s7, (x) => x.reason === "left"),
+          disconnected: count(s7, (x) => x.reason === "disconnected"), kept: count(s7, (x) => x.reason === "kept"),
+        },
+      },
+      connections: { kept: count(db.connections, (c) => c.status === "kept"), removed: count(db.connections, (c) => c.status === "removed") },
+      dms: {
+        today: count(dms, (m) => dayKey(m.at) === today), d7: count(dms, (m) => m.at >= D7),
+        active_threads_7d: new Set(dms.filter((m) => m.at >= D7).map((m) => m.threadId)).size,
+      },
+      series: days.map((day) => ({
+        day, signups: count(db.profiles, (p) => dayKey(created(p)) === day),
+        chats: count(db.sessions, (x) => dayKey(x.startedAt) === day),
+        kept: count(db.sessions, (x) => dayKey(x.startedAt) === day && x.reason === "kept"),
+        dms: count(dms, (m) => dayKey(m.at) === day),
+      })),
+      countries: top(db.profiles.flatMap((p) => (p.country ? [p.country] : []))),
+      languages: top(db.profiles.flatMap((p) => p.languages)),
+      interests: top(db.profiles.flatMap((p) => p.interests)),
+      modes: {
+        friends: count(db.profiles, (p) => p.last_mode === "friends"), dating: count(db.profiles, (p) => p.last_mode === "dating"),
+        talk: count(db.profiles, (p) => p.last_mode === "talk"),
+      },
+      ages: {
+        "18-24": count(ages, (a) => a <= 24), "25-34": count(ages, (a) => a >= 25 && a <= 34),
+        "35-44": count(ages, (a) => a >= 35 && a <= 44), "45+": count(ages, (a) => a >= 45),
+      },
+      genders: {
+        woman: count(db.private, (p) => p.gender === "woman"), man: count(db.private, (p) => p.gender === "man"),
+        nonbinary: count(db.private, (p) => p.gender === "nonbinary"), other: count(db.private, (p) => p.gender === "other"),
+        unspecified: count(db.private, (p) => p.gender === "unspecified"),
+      },
+      profile_completion: {
+        with_interests: count(db.profiles, (p) => p.interests.length > 0), with_languages: count(db.profiles, (p) => p.languages.length > 0),
+        with_country: count(db.profiles, (p) => !!p.country), with_bio: count(db.profiles, (p) => p.bio !== ""),
+      },
+    } satisfies AdminOverview;
+  },
+
+  async adminUsers(q, status, limit, offset) {
+    const db = load();
+    const needle = q.trim().toLowerCase();
+    const list = db.profiles
+      .filter((p) => !needle || p.username.startsWith(needle))
+      .filter((p) => status === "all" || p.status === status || (status === "admin" && p.role === "admin"))
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    const users: AdminUser[] = list.slice(offset, offset + limit).map((p) => ({
+      id: p.id, username: p.username, avatar_emoji: p.avatar_emoji, avatar_color: p.avatar_color, country: p.country,
+      status: p.status, role: p.role, created_at: p.created_at,
+      last_seen_at: db.lastSeen[p.id] ? new Date(db.lastSeen[p.id]).toISOString() : null, last_mode: p.last_mode,
+      interests: p.interests, languages: p.languages,
+      chats: db.sessions.filter((x) => x.a === p.id || x.b === p.id).length,
+      connections: db.connections.filter((c) => c.status === "kept" && (c.low === p.id || c.high === p.id)).length,
+      dms_sent: db.messages.filter((m) => m.senderId === p.id && !m.fromRandom).length,
+    }));
+    return { users, total: list.length };
+  },
+
+  async adminSetStatus(actorId, userId, status, note) {
+    const db = load();
+    const actor = db.profiles.find((p) => p.id === actorId);
+    const target = db.profiles.find((p) => p.id === userId);
+    if (!actor || actor.role !== "admin" || !target || actorId === userId) return { ok: false, error: "generic" };
+    target.status = status;
+    db.actions.unshift({
+      at: new Date().toISOString(), action: status === "active" ? "unban" : status === "suspended" ? "suspend" : "ban",
+      username: target.username, by_username: actor.username, note: note?.slice(0, 500) ?? null, userId,
+    });
+    save(db);
+    return { ok: true, data: undefined };
+  },
+
+  async adminRecentActions(limit) {
+    return load().actions.slice(0, limit).map(({ userId: _u, ...a }) => (void _u, a));
+  },
+
+  async listFlags() {
+    return load().flags.sort((a, b) => a.key.localeCompare(b.key));
+  },
+
+  async setFlag(key, enabled) {
+    const db = load();
+    const f = db.flags.find((x) => x.key === key);
+    if (f) f.enabled = enabled;
+    save(db);
   },
 };

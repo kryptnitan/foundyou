@@ -19,6 +19,8 @@ export async function upstashExec(): Promise<RedisExec> {
     hgetall: async (k) => (await r.hgetall<Record<string, string>>(k)) ?? {},
     smembers: (k) => r.smembers<string[]>(k),
     get: (k) => r.get<string>(k),
+    zcard: (k) => r.zcard(k),
+    hlen: (k) => r.hlen(k),
     flushPrefix: async (prefix) => {
       let cursor = "0";
       do {
@@ -46,6 +48,8 @@ export async function nodeRedisExec(url: string): Promise<RedisExec & { quit(): 
     hgetall: (k) => c.hGetAll(k),
     smembers: (k) => c.sMembers(k),
     get: async (k) => (await c.get(k)) ?? null,
+    zcard: (k) => c.zCard(k),
+    hlen: (k) => c.hLen(k),
     flushPrefix: async (prefix) => {
       for await (const batch of c.scanIterator({ MATCH: `${prefix}*`, COUNT: 500 })) {
         const keys = Array.isArray(batch) ? batch : [batch];

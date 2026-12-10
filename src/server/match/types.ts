@@ -82,6 +82,8 @@ export interface MatchStore {
   finalizeKept(sessionId: string): Promise<SessionRec | null>;
   /** Allow a pair to be random-matched again (e.g. after removing a connection). */
   unavoid(a: string, b: string): Promise<void>;
+  /** For the admin dashboard: people online (heartbeat within `onlineMs`), queue sizes, active chats. */
+  liveStats(now: number, onlineMs: number): Promise<{ online: number; queued: Record<Mode, number>; activeChats: number }>;
   /** Appends only if the session is still active. */
   appendMessage(sessionId: string, msg: ChatMsg): Promise<boolean>;
   getMessages(sessionId: string): Promise<ChatMsg[]>;

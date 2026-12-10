@@ -6,7 +6,7 @@ import { btn } from "@/components/ui/styles";
 import { REACTION_EMOJIS } from "@/lib/chat";
 import { cn } from "@/lib/cn";
 import type { Mode } from "@/lib/constants";
-import { flag } from "@/lib/flag";
+import { Flag } from "@/components/Flag";
 import type { PublicProfile } from "@/server/backend/types";
 import type { ChatMsg } from "@/server/match/types";
 import { modeStyle } from "./modeStyle";
@@ -62,7 +62,7 @@ export function ChatHeader({
           <Avatar emoji={partner.avatar_emoji} color={partner.avatar_color} size="sm" />
           <span className="min-w-0">
             <span className="block truncate font-display font-black" dir="ltr">
-              @{partner.username} {partner.country && <span aria-hidden="true">{flag(partner.country)}</span>}
+              @{partner.username} {partner.country && <Flag code={partner.country} />}
             </span>
             <span className={cn("inline-block rounded-full px-2 text-xs font-bold", s.chip)}>{s.emoji} {tm(`${mode}Title`)}</span>
           </span>
@@ -239,7 +239,7 @@ export function ProfileSheet({ partner, mine, onClose }: { partner: PublicProfil
         <span className="mx-auto mb-4 block h-1.5 w-12 rounded-full bg-sand" />
         <Avatar emoji={partner.avatar_emoji} color={partner.avatar_color} size="xl" />
         <p className="mt-3 font-display text-2xl font-black" dir="ltr">@{partner.username}</p>
-        {partner.country && <p className="font-semibold text-cocoa">{flag(partner.country)}</p>}
+        {partner.country && <p className="mt-1"><Flag code={partner.country} className="h-5" /></p>}
         {partner.bio && <p dir="auto" className="mx-auto mt-2 max-w-xs">{partner.bio}</p>}
         {partner.interests.length > 0 && (
           <ul className="mt-4 flex flex-wrap justify-center gap-2">

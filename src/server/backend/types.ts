@@ -1,5 +1,6 @@
 import type { AvatarColor, Gender, Mode } from "@/lib/constants";
 import type { ChatMsg, SessionRec } from "../match/types";
+import type { AdminAction, AdminOverview, AdminUser, FeatureFlag } from "@/lib/admin-types";
 import type { DatingPrefsInput, FormErrorCode, ProfileInput, SignupInput } from "@/lib/validation";
 
 export type Profile = {
@@ -110,4 +111,15 @@ export interface Backend {
   setThreadFlags(userId: string, threadId: string, flags: ThreadFlags): Promise<boolean>;
   /** Returns the partner's id, or null if not allowed. */
   removeConnection(userId: string, threadId: string): Promise<string | null>;
+
+  // ── Admin (M4). Callers MUST check the viewer is an admin first.
+  touchLastSeen(userId: string): Promise<void>;
+  /** Promote to admin (used for the FOUNDYOU_ADMIN_USERNAMES bootstrap). */
+  makeAdmin(userId: string): Promise<void>;
+  adminOverview(tz: string): Promise<AdminOverview>;
+  adminUsers(q: string, status: string, limit: number, offset: number): Promise<{ users: AdminUser[]; total: number }>;
+  adminSetStatus(actorId: string, userId: string, status: Profile["status"], note: string | null): Promise<Result>;
+  adminRecentActions(limit: number): Promise<AdminAction[]>;
+  listFlags(): Promise<FeatureFlag[]>;
+  setFlag(key: string, enabled: boolean): Promise<void>;
 }

@@ -12,6 +12,7 @@ export default async function AppLayout({
   const { user, profile } = await getViewer();
   if (!user) redirect({ href: "/login", locale });
   if (!profile) redirect({ href: "/onboarding/account", locale });
+  if (profile!.status !== "active") redirect({ href: "/suspended", locale });
   const threads = await backend().listThreads(user!.id);
   const unread = threads.filter((th) => !th.archived && !th.muted).reduce((n, th) => n + th.unread, 0);
   return (
