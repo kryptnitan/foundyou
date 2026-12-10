@@ -25,4 +25,5 @@ create or replace function realtime.topic() returns text language sql stable as 
 $$;
 grant usage on schema realtime to anon, authenticated, service_role;
 grant select, insert on realtime.messages to authenticated;
+alter table realtime.messages enable row level security;
 grant execute on function realtime.topic() to authenticated;
