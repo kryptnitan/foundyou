@@ -1,0 +1,120 @@
+@import "tailwindcss";
+@import "@fontsource-variable/nunito";
+@import "@fontsource-variable/inter";
+
+/*
+ * FoundYou design tokens — the single source of truth for colour.
+ * Components must use these (e.g. bg-cream, text-espresso), never raw hex.
+ */
+@theme {
+  --color-cream: #fdf6e6;
+  --color-surface: #fffdf8;
+  --color-coral: #ff6b5b;
+  --color-coral-hover: #f2523f;
+  --color-tangerine: #ffa94d;
+  --color-espresso: #2b2118;
+  --color-cocoa: #6b5a4a;
+  --color-sand: #efe3cc;
+  --color-mint: #2ec4a6;
+  --color-brick: #e5484d;
+
+  /* Mode accents + tints */
+  --color-sunshine: #ffd23f;
+  --color-sunshine-tint: #fff6d6;
+  --color-rose: #ff5c8a;
+  --color-rose-tint: #ffe4ec;
+  --color-sky: #4da3ff;
+  --color-sky-tint: #e3f0ff;
+
+  /* Darker text variants for AA contrast on cream / tints */
+  --color-coral-ink: #c8392a;
+  --color-mint-ink: #127a66;
+  --color-rose-ink: #c22a5a;
+  --color-sky-ink: #1f66c2;
+  --color-brick-ink: #b4232b;
+
+  --font-display: "Nunito Variable", ui-rounded, system-ui, sans-serif;
+  --font-sans: "Inter Variable", system-ui, "Segoe UI", "Noto Sans", "Noto Sans Arabic",
+    "Noto Sans Devanagari", sans-serif;
+
+  --radius-card: 1.25rem;
+  --radius-xl2: 1.5rem;
+  --shadow-soft: 0 4px 20px rgba(120, 80, 30, 0.08);
+  --shadow-lift: 0 10px 30px rgba(120, 80, 30, 0.14);
+
+  --animate-pop-in: pop-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+  --animate-bounce-soft: bounce-soft 1.4s ease-in-out infinite;
+  --animate-pulse-ring: pulse-ring 1.8s ease-out infinite;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes bounce-soft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+html {
+  background: var(--color-cream);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--color-cream);
+  color: var(--color-espresso);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-coral);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Safe-area padding for notched phones */
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+.pt-safe {
+  padding-top: max(env(safe-area-inset-top), 0rem);
+}
