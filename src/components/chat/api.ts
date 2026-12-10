@@ -30,6 +30,8 @@ export const chatApi = {
   react: (sessionId: string, msgId: string, emoji: string | null) => call("react", { sessionId, msgId, emoji }),
   seen: (sessionId: string, msgId: string) => call("seen", { sessionId, msgId }),
   leave: (sessionId: string, reason: "skipped" | "left") => call("leave", { sessionId, reason }),
+  keep: (sessionId: string) =>
+    call<{ status: "pending"; keepers: string[] } | { status: "kept"; threadId: string }>("keep", { sessionId }),
   /** Fire-and-forget that survives the page closing. */
   beacon: (action: string, body: unknown) => navigator.sendBeacon(`/api/chat/${action}`, JSON.stringify(body)),
 };

@@ -90,7 +90,16 @@
     "searchPlaceholder": "Search your connections",
     "emptyTitle": "No connections yet",
     "emptyBody": "When you and a stranger both tap Keep, they'll show up here.",
-    "emptyCta": "Find someone"
+    "emptyCta": "Find someone",
+    "noResults": "No connections match “{q}”.",
+    "showArchived": "Archived ({count})",
+    "hideArchived": "Hide archived",
+    "you": "You: ",
+    "icebreaker": "🎲 Icebreaker",
+    "keptMarker": "💛 You kept this chat",
+    "pinned": "Pinned",
+    "muted": "Muted",
+    "newChat": "New"
   },
   "profile": {
     "title": "Profile",
@@ -222,6 +231,41 @@
         "6": "What makes you feel most like yourself?",
         "7": "What's a question you wish people asked you more?"
       }
-    }
+    },
+    "keep": "Keep",
+    "kept": "Kept",
+    "keepWaiting": "Waiting for {name} to tap Keep…",
+    "partnerWantsKeep": "{name} wants to keep this chat 💛",
+    "keepIt": "Keep it",
+    "keptTitle": "FoundYou! 🎉",
+    "keptBody": "You and {name} kept this chat. Find it anytime in Chats.",
+    "openChat": "Open chat",
+    "retainedNote": "Held for 10 minutes in case you both want to keep it.",
+    "keepFailed": "Couldn't save the chat. Tap Keep again."
+  },
+  "dm": {
+    "online": "Online",
+    "lastSeen": "Last seen {time}",
+    "keptOn": "💛 You kept this chat · {date}",
+    "placeholder": "Message {name}",
+    "seen": "Seen",
+    "more": "More options",
+    "pin": "Pin chat",
+    "unpin": "Unpin chat",
+    "archive": "Archive",
+    "unarchive": "Unarchive",
+    "mute": "Mute notifications",
+    "unmute": "Unmute notifications",
+    "remove": "Remove connection",
+    "removeTitle": "Remove {name}?",
+    "removeBody": "This chat disappears for both of you and you won't be able to message each other.",
+    "removeConfirm": "Remove",
+    "cancel": "Cancel",
+    "removed": "This connection was removed.",
+    "backToChats": "Back to Chats",
+    "loadOlder": "Load earlier messages",
+    "cantMessage": "You can't message this person.",
+    "typing": "typing…",
+    "firstChat": "Your first chat"
   }
 }

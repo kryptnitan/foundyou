@@ -31,6 +31,8 @@
 - Demo mode (no Supabase env) uses `src/server/backend/demo.ts`; keep it in sync with DB rules when adding backend methods.
 - Matching rules live in TWO places that must stay identical: `src/server/match/scoring.ts` (memory store) and `src/server/match/lua.ts` (Redis). `tests/unit/match-store.test.ts` runs the same cases on both; run with `REDIS_URL` set.
 - Realtime: the server publishes with `publish()` (`src/server/realtime/publish.ts`); clients only subscribe via `useUserEvents`. Event types live in `src/lib/events.ts`.
+- Keep: content reaches Postgres ONLY via `keep_session()` (service role, idempotent). Ended chats are held in Redis for the 10-min keep window only if someone tapped Keep; otherwise deleted at once. Kept pairs get a permanent (`+inf`) entry in the avoid set; `unavoid()` on connection removal.
+- DMs: reads/writes run as the user (RLS) via `src/server/backend/supabase.ts`; the demo backend mirrors the same membership rule (`membership()`).
 - Chat messages: render user text with `dir="auto"` so mixed-script messages read correctly.
 - Interests/languages are `text[]` columns on `profiles` (not join tables): simpler, and `&&` overlap is fast for matching.
 

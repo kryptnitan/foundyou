@@ -1,7 +1,8 @@
 import type { Mode } from "@/lib/constants";
 import { affinity, eligible, pairKey } from "./scoring";
 import {
-  CHAT_MAX_MESSAGES, DEFAULT_TUNING, type ChatMsg, type MatchStore, type MatchTuning, type SessionRec, type Ticket,
+  CHAT_MAX_MESSAGES, DEFAULT_TUNING, type ChatMsg, type EndResult, type KeepResult, type MatchStore, type MatchTuning,
+  type SessionRec, type Ticket,
 } from "./types";
 
 /**
@@ -17,6 +18,23 @@ export class MemoryStore implements MatchStore {
   private sessions = new Map<string, SessionRec>();
   private active = new Map<string, string>(); // userId -> sessionId
   private msgs = new Map<string, ChatMsg[]>();
+  private keepers = new Map<string, Set<string>>();
+  /** Ended sessions held for the keep window: sessionId -> [rec, expiresAt] */
+  private retained = new Map<string, [SessionRec, number]>();
+
+  private liveOrRetained(sessionId: string): [SessionRec, boolean] | null {
+    const live = this.sessions.get(sessionId);
+    if (live) return [live, false];
+    const r = this.retained.get(sessionId);
+    if (r && r[1] > Date.now()) return [r[0], true];
+    if (r) this.purge(sessionId);
+    return null;
+  }
+  private purge(sessionId: string) {
+    this.retained.delete(sessionId);
+    this.msgs.delete(sessionId);
+    this.keepers.delete(sessionId);
+  }
 
   private q(mode: Mode) {
     let q = this.queues.get(mode);
@@ -97,14 +115,47 @@ export class MemoryStore implements MatchStore {
     return this.seen.get(userId) ?? null;
   }
 
-  async endSession(sessionId: string, userId: string, now: number, tuning: MatchTuning = DEFAULT_TUNING) {
+  async endSession(sessionId: string, userId: string, now: number, tuning: MatchTuning = DEFAULT_TUNING): Promise<EndResult | null> {
     const rec = this.sessions.get(sessionId);
     if (!rec || (rec.a !== userId && rec.b !== userId)) return null;
     this.sessions.delete(sessionId);
     for (const u of [rec.a, rec.b]) if (this.active.get(u) === sessionId) this.active.delete(u);
-    this.avoid.set(pairKey(rec.a, rec.b), now + tuning.avoidMs);
-    this.msgs.delete(sessionId); // ephemeral: gone for good
+    const key = pairKey(rec.a, rec.b);
+    if (this.avoid.get(key) !== Infinity) this.avoid.set(key, now + tuning.avoidMs);
+    const retained = (this.keepers.get(sessionId)?.size ?? 0) > 0;
+    if (retained) this.retained.set(sessionId, [rec, Date.now() + tuning.keepWindowMs]);
+    else this.purge(sessionId); // ephemeral: gone for good
+    return { ...rec, retained };
+  }
+
+  async keep(sessionId: string, userId: string): Promise<KeepResult | null> {
+    const found = this.liveOrRetained(sessionId);
+    if (!found) return null;
+    const [rec, ended] = found;
+    if (rec.a !== userId && rec.b !== userId) return null;
+    const set = this.keepers.get(sessionId) ?? new Set<string>();
+    set.add(userId);
+    this.keepers.set(sessionId, set);
+    return { rec, keepers: [...set], mutual: set.size >= 2, ended };
+  }
+
+  async getKeepers(sessionId: string) {
+    return [...(this.keepers.get(sessionId) ?? [])];
+  }
+
+  async finalizeKept(sessionId: string) {
+    const found = this.liveOrRetained(sessionId);
+    if (!found) return null;
+    const [rec] = found;
+    this.sessions.delete(sessionId);
+    for (const u of [rec.a, rec.b]) if (this.active.get(u) === sessionId) this.active.delete(u);
+    this.avoid.set(pairKey(rec.a, rec.b), Infinity); // kept pairs talk in DMs, never random-matched again
+    this.purge(sessionId);
     return rec;
+  }
+
+  async unavoid(a: string, b: string) {
+    this.avoid.delete(pairKey(a, b));
   }
 
   async appendMessage(sessionId: string, msg: ChatMsg) {
@@ -116,6 +167,7 @@ export class MemoryStore implements MatchStore {
     return true;
   }
   async getMessages(sessionId: string) {
+    if (!this.liveOrRetained(sessionId)) return [];
     return structuredClone(this.msgs.get(sessionId) ?? []);
   }
   async react(sessionId: string, msgId: string, userId: string, emoji: string | null) {

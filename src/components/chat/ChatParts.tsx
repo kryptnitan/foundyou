@@ -43,8 +43,11 @@ export function Searching({ mode, seconds, onCancel }: { mode: Mode; seconds: nu
 // ─────────────────────────────────────────────── header + banners
 
 export function ChatHeader({
-  partner, mode, onClose, onNext, onProfile,
-}: { partner: PublicProfile; mode: Mode; onClose: () => void; onNext: () => void; onProfile: () => void }) {
+  partner, mode, onClose, onNext, onProfile, iKept, partnerKept, onKeep,
+}: {
+  partner: PublicProfile; mode: Mode; onClose: () => void; onNext: () => void; onProfile: () => void;
+  iKept: boolean; partnerKept: boolean; onKeep: () => void;
+}) {
   const t = useTranslations("chat");
   const tc = useTranslations("common");
   const tm = useTranslations("match");
@@ -64,13 +67,34 @@ export function ChatHeader({
             <span className={cn("inline-block rounded-full px-2 text-xs font-bold", s.chip)}>{s.emoji} {tm(`${mode}Title`)}</span>
           </span>
         </button>
-        <button type="button" onClick={onNext} className="rounded-full bg-espresso px-4 py-2 font-display text-sm font-extrabold text-cream transition hover:bg-cocoa active:scale-95">
+        <button
+          type="button" onClick={onKeep} disabled={iKept} aria-pressed={iKept}
+          className={cn(
+            "rounded-full border-2 px-3.5 py-1.5 font-display text-sm font-extrabold transition active:scale-95",
+            iKept ? "border-mint bg-mint text-white" : "border-mint bg-surface text-mint-ink hover:bg-mint/10",
+            partnerKept && !iKept && "animate-bounce-soft",
+          )}
+        >
+          {iKept ? `✓ ${t("kept")}` : `💛 ${t("keep")}`}
+        </button>
+        <button type="button" onClick={onNext} className="rounded-full bg-espresso px-3.5 py-2 font-display text-sm font-extrabold text-cream transition hover:bg-cocoa active:scale-95">
           {t("next")} <span className="inline-block rtl:rotate-180" aria-hidden="true">→</span>
         </button>
       </div>
-      <p className="border-t-2 border-dashed border-sand bg-cream px-4 py-1.5 text-center text-xs font-semibold text-cocoa">
-        🔒 {t("ephemeralNote")}
-      </p>
+      {partnerKept && !iKept ? (
+        <div className="flex items-center justify-center gap-3 border-t-2 border-rose bg-rose-tint px-4 py-2 text-sm font-bold text-rose-ink">
+          <span>{t("partnerWantsKeep", { name: `@${partner.username}` })}</span>
+          <button type="button" onClick={onKeep} className="rounded-full bg-rose px-3 py-1 text-white">{t("keepIt")}</button>
+        </div>
+      ) : iKept ? (
+        <p className="border-t-2 border-solid border-mint bg-mint/10 px-4 py-1.5 text-center text-xs font-bold text-mint-ink">
+          ✓ {t("keepWaiting", { name: `@${partner.username}` })}
+        </p>
+      ) : (
+        <p className="border-t-2 border-dashed border-sand bg-cream px-4 py-1.5 text-center text-xs font-semibold text-cocoa">
+          🔒 {t("ephemeralNote")}
+        </p>
+      )}
     </header>
   );
 }
@@ -233,15 +257,16 @@ export function ProfileSheet({ partner, mine, onClose }: { partner: PublicProfil
 }
 
 export function EndedCard({
-  text, onFindNew, onChangeMode,
-}: { text: string; onFindNew: () => void; onChangeMode: () => void }) {
+  text, onFindNew, onChangeMode, retained = false, keepSlot,
+}: { text: string; onFindNew: () => void; onChangeMode: () => void; retained?: boolean; keepSlot?: React.ReactNode }) {
   const t = useTranslations("chat");
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-6 text-center">
       <div className="text-7xl" aria-hidden="true">👋</div>
       <h1 className="mt-4 font-display text-3xl font-black">{t("endedTitle")}</h1>
       <p className="mt-2 text-lg text-espresso">{text}</p>
-      <p className="mt-1 text-sm text-cocoa">🔒 {t("deletedNote")}</p>
+      <p className="mt-1 text-sm text-cocoa">🔒 {retained ? t("retainedNote") : t("deletedNote")}</p>
+      {keepSlot}
       <button type="button" onClick={onFindNew} className={cn(btn.primary, "mt-8 w-full max-w-xs py-4")}>{t("findNew")}</button>
       <button type="button" onClick={onChangeMode} className={cn(btn.ghost, "mt-2")}>{t("changeMode")}</button>
     </div>
