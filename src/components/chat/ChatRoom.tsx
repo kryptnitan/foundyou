@@ -1,6 +1,8 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Confetti, PoppingHeart } from "@/components/Celebration";
+import { btn } from "@/components/ui/styles";
 import { useRouter } from "@/i18n/navigation";
 import { ICEBREAKER_COUNT, MAX_MESSAGE_LENGTH } from "@/lib/chat";
 import { cn } from "@/lib/cn";
@@ -13,7 +15,12 @@ import {
   Bubble, ChatHeader, ConfirmLeave, EndedCard, MatchedCard, ProfileSheet, Searching, TypingBubble, type UiMsg,
 } from "./ChatParts";
 
-type Phase = "loading" | "searching" | "chatting" | "ended";
+type Phase = "loading" | "searching" | "chatting" | "ended" | "kept";
+type Ended = {
+  reason: EndReason | "you"; name: string; sessionId: string | null;
+  /** held for the keep window because someone tapped Keep */
+  retained: boolean; iKept: boolean; partnerKept: boolean;
+};
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const HEARTBEAT_MS = 10_000;
 const SEARCH_POLL_MS = 3_000;
@@ -28,7 +35,9 @@ export function ChatRoom({ me, initialMode }: { me: { id: string; interests: str
   const [msgs, setMsgs] = useState<UiMsg[]>([]);
   const [partnerTyping, setPartnerTyping] = useState(false);
   const [seenId, setSeenId] = useState<string | null>(null);
-  const [ended, setEnded] = useState<{ reason: EndReason | "you"; name: string } | null>(null);
+  const [ended, setEnded] = useState<Ended | null>(null);
+  const [keepers, setKeepers] = useState<string[]>([]);
+  const [kept, setKept] = useState<{ threadId: string; name: string } | null>(null);
   const [replyTo, setReplyTo] = useState<UiMsg | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<null | "next" | "close">(null);
@@ -60,23 +69,42 @@ export function ChatRoom({ me, initialMode }: { me: { id: string; interests: str
     setSession(s);
     setMode(s.mode);
     setMsgs(s.messages);
+    setKeepers(s.keepers);
     setSeenId(null);
     setEnded(null);
     setReplyTo(null);
     setPhase("chatting");
   }, []);
 
-  const onEnded = useCallback((reason: EndReason | "you") => {
+  const modeRef = useRef<Mode>(initialMode);
+  modeRef.current = mode;
+  const keepersRef = useRef<string[]>([]);
+  keepersRef.current = keepers;
+
+  const onEnded = useCallback((reason: EndReason | "you", retained = false) => {
     const s = sessionRef.current;
     sessionRef.current = null;
-    setEnded({ reason, name: s ? `@${s.partner.username}` : "" });
-    setMsgs([]); // ephemeral: the server already deleted them
+    const ks = keepersRef.current;
+    setEnded({
+      reason, name: s ? `@${s.partner.username}` : "", sessionId: s?.id ?? null, retained,
+      iKept: ks.includes(me.id), partnerKept: !!s && ks.includes(s.partner.id),
+    });
+    setMsgs([]); // the chat is gone from this screen (and from the server unless someone kept it)
     setSession(null);
     setPartnerTyping(false);
     setShowProfile(false);
     setConfirm(null);
     setPhase("ended");
-  }, []);
+  }, [me.id]);
+
+  const celebrate = useCallback((threadId: string, name: string) => {
+    if (searchingRef.current) void chatApi.cancel(modeRef.current).catch(() => {}); // leave the queue
+    searchingRef.current = false;
+    sessionRef.current = null;
+    setKept({ threadId, name });
+    setPhase("kept");
+    setTimeout(() => router.push(`/chats/${threadId}`), 3500);
+  }, [router]);
 
   // ── searching
   const search = useCallback(
@@ -154,6 +182,16 @@ export function ChatRoom({ me, initialMode }: { me: { id: string; interests: str
   useUserEvents(
     me.id,
     (e: ServerEvent) => {
+      if (!("sessionId" in e)) return; // DM events are handled elsewhere
+      if (e.type === "kept") {
+        const name = sessionRef.current ? `@${sessionRef.current.partner.username}` : (ended?.name ?? "");
+        celebrate(e.threadId, name);
+        return;
+      }
+      if (e.type === "keep" && ended?.sessionId === e.sessionId) {
+        setEnded((x) => (x ? { ...x, partnerKept: true, retained: true } : x));
+        return;
+      }
       if (e.type === "matched") {
         if (searchingRef.current) void chatApi.state().then((r) => r.status === "matched" && enterSession(r.session));
         return;
@@ -190,8 +228,11 @@ export function ChatRoom({ me, initialMode }: { me: { id: string; interests: str
         case "seen":
           setSeenId(e.msgId);
           break;
+        case "keep":
+          setKeepers((k) => (k.includes(e.by) ? k : [...k, e.by]));
+          break;
         case "ended":
-          onEnded(e.reason);
+          onEnded(e.reason, e.retained);
           break;
       }
     },
@@ -237,6 +278,24 @@ export function ChatRoom({ me, initialMode }: { me: { id: string; interests: str
     cancelledRef.current = true;
     void chatApi.cancel(mode).catch(() => {});
     router.push("/match");
+  }
+
+  // ── keeping
+  async function keep() {
+    const sid = sessionRef.current?.id ?? ended?.sessionId;
+    if (!sid) return;
+    const name = sessionRef.current ? `@${sessionRef.current.partner.username}` : (ended?.name ?? "");
+    setKeepers((k) => (k.includes(me.id) ? k : [...k, me.id]));
+    setEnded((x) => (x ? { ...x, iKept: true } : x));
+    try {
+      const r = await chatApi.keep(sid);
+      if (r.status === "kept") celebrate(r.threadId, name);
+    } catch (e) {
+      setKeepers((k) => k.filter((x) => x !== me.id));
+      setEnded((x) => (x ? { ...x, iKept: false } : x));
+      if (e instanceof ChatApiError && e.status === 409) setEnded((x) => (x ? { ...x, retained: false } : x));
+      else flash(t("keepFailed"));
+    }
   }
 
   // ── sending
@@ -311,6 +370,21 @@ export function ChatRoom({ me, initialMode }: { me: { id: string; interests: str
     return <div className="flex min-h-dvh items-center justify-center text-cocoa" aria-busy="true">…</div>;
   }
   if (phase === "searching") return <Searching mode={mode} seconds={seconds} onCancel={cancelSearch} />;
+  if (phase === "kept" && kept) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-cream px-6 text-center">
+        <Confetti />
+        <PoppingHeart />
+        <h1 className="mt-6 font-display text-4xl font-black" dir="ltr">
+          <span className="text-espresso">Found</span><span className="text-coral">You</span>! 🎉
+        </h1>
+        <p className="mt-3 max-w-xs text-lg text-espresso">{t("keptBody", { name: kept.name })}</p>
+        <button type="button" onClick={() => router.push(`/chats/${kept.threadId}`)} className={cn(btn.primary, "mt-8 w-full max-w-xs py-4")}>
+          {t("openChat")}
+        </button>
+      </div>
+    );
+  }
   if (phase === "ended" || !session) {
     const reason = ended?.reason ?? "disconnected";
     const name = ended?.name ?? "";
@@ -319,7 +393,25 @@ export function ChatRoom({ me, initialMode }: { me: { id: string; interests: str
       : reason === "skipped" ? t("endedSkipped", { name })
       : reason === "left" ? t("endedLeft", { name })
       : t("endedDisconnected", { name });
-    return <EndedCard text={text} onFindNew={() => void search(mode)} onChangeMode={() => router.push("/match")} />;
+    const retained = !!ended?.retained;
+    const keepSlot = retained ? (
+      ended?.iKept ? (
+        <p className="mt-5 rounded-2xl bg-mint/15 px-4 py-2.5 text-sm font-bold text-mint-ink">✓ {t("keepWaiting", { name })}</p>
+      ) : (
+        <div className="mt-5 flex w-full max-w-xs flex-col items-center gap-2 rounded-card bg-rose-tint p-4">
+          {ended?.partnerKept && <p className="text-sm font-bold text-rose-ink">{t("partnerWantsKeep", { name })}</p>}
+          <button type="button" onClick={() => void keep()} className="w-full rounded-full bg-rose px-4 py-3 font-display font-extrabold text-white">
+            💛 {t("keepIt")}
+          </button>
+        </div>
+      )
+    ) : null;
+    return (
+      <>
+        <EndedCard text={text} retained={retained} keepSlot={keepSlot} onFindNew={() => void search(mode)} onChangeMode={() => router.push("/match")} />
+        {notice && <p role="status" className="fixed inset-x-0 bottom-6 mx-auto w-fit rounded-full bg-espresso px-4 py-1.5 text-sm font-semibold text-cream">{notice}</p>}
+      </>
+    );
   }
 
   const partnerName = `@${session.partner.username}`;
@@ -332,6 +424,7 @@ export function ChatRoom({ me, initialMode }: { me: { id: string; interests: str
       <ChatHeader
         partner={session.partner} mode={mode}
         onClose={() => requestLeave("close")} onNext={() => requestLeave("next")} onProfile={() => setShowProfile(true)}
+        iKept={keepers.includes(me.id)} partnerKept={keepers.includes(session.partner.id)} onKeep={() => void keep()}
       />
 
       <main className="flex-1 overflow-y-auto px-3 py-2" onClick={(e) => e.target === e.currentTarget && setSelected(null)}>

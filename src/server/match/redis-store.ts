@@ -1,8 +1,8 @@
 import type { Mode } from "@/lib/constants";
-import { APPEND_MESSAGE, END_SESSION, ENQUEUE, REACT, TRY_MATCH } from "./lua";
+import { APPEND_MESSAGE, END_SESSION, ENQUEUE, FINALIZE_KEPT, KEEP, REACT, TRY_MATCH } from "./lua";
 import {
-  CHAT_MAX_MESSAGES, CHAT_TTL_SECONDS, DEFAULT_TUNING, type ChatMsg, type MatchStore, type MatchTuning,
-  type SessionRec, type Ticket,
+  CHAT_MAX_MESSAGES, CHAT_TTL_SECONDS, DEFAULT_TUNING, type ChatMsg, type EndResult, type KeepResult, type MatchStore,
+  type MatchTuning, type SessionRec, type Ticket,
 } from "./types";
 
 /** Minimal Redis surface, satisfied by Upstash (prod) and node-redis (local dev/tests). */
@@ -15,6 +15,8 @@ export interface RedisExec {
   hset(key: string, field: string, value: string): Promise<unknown>;
   lrange(key: string, start: number, stop: number): Promise<string[]>;
   hgetall(key: string): Promise<Record<string, string>>;
+  smembers(key: string): Promise<string[]>;
+  get(key: string): Promise<string | null>;
   flushPrefix(prefix: string): Promise<void>;
 }
 
@@ -33,7 +35,12 @@ export class RedisStore implements MatchStore {
     active: () => `${this.prefix}active`,
     msgs: (s: string) => `${this.prefix}m:${s}`,
     reacts: (s: string) => `${this.prefix}r:${s}`,
+    keepers: (s: string) => `${this.prefix}k:${s}`,
+    retained: (s: string) => `${this.prefix}ret:${s}`,
   };
+  private sessionKeys(s: string) {
+    return [this.k.sessions(), this.k.active(), this.k.avoid(), this.k.msgs(s), this.k.reacts(s), this.k.keepers(s), this.k.retained(s)];
+  }
 
   async enqueue(t: Ticket, now: number) {
     const { joinedAt: _ignored, ...ticket } = t;
@@ -78,13 +85,33 @@ export class RedisStore implements MatchStore {
     return v === null ? null : Number(v);
   }
 
-  async endSession(sessionId: string, userId: string, now: number, tuning: MatchTuning = DEFAULT_TUNING) {
-    const res = await this.r.eval(
-      END_SESSION,
-      [this.k.sessions(), this.k.active(), this.k.avoid(), this.k.msgs(sessionId), this.k.reacts(sessionId)],
-      [sessionId, userId, String(now), String(tuning.avoidMs)],
-    );
-    return parseRec(res);
+  async endSession(sessionId: string, userId: string, now: number, tuning: MatchTuning = DEFAULT_TUNING): Promise<EndResult | null> {
+    const res = (await this.r.eval(END_SESSION, this.sessionKeys(sessionId), [
+      sessionId, userId, String(now), String(tuning.avoidMs), String(Math.ceil(tuning.keepWindowMs / 1000)),
+    ])) as [string, string] | null;
+    if (!res) return null;
+    return { ...parseRec(res[0])!, retained: String(res[1]) === "1" };
+  }
+
+  async keep(sessionId: string, userId: string): Promise<KeepResult | null> {
+    const res = (await this.r.eval(KEEP, [this.k.sessions(), this.k.retained(sessionId), this.k.keepers(sessionId)], [
+      sessionId, userId,
+    ])) as string[] | null;
+    if (!res) return null;
+    const [raw, ended, ...keepers] = res.map(String);
+    return { rec: parseRec(raw)!, keepers, mutual: keepers.length >= 2, ended: ended === "1" };
+  }
+
+  async getKeepers(sessionId: string) {
+    return (await this.r.smembers(this.k.keepers(sessionId))) ?? [];
+  }
+
+  async finalizeKept(sessionId: string) {
+    return parseRec(await this.r.eval(FINALIZE_KEPT, this.sessionKeys(sessionId), [sessionId]));
+  }
+
+  async unavoid(a: string, b: string) {
+    await this.r.zrem(this.k.avoid(), a < b ? `${a}|${b}` : `${b}|${a}`);
   }
 
   async appendMessage(sessionId: string, msg: ChatMsg) {

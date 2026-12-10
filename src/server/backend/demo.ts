@@ -5,7 +5,7 @@ import path from "node:path";
 import { cookies } from "next/headers";
 import { RESERVED_USERNAMES } from "@/lib/constants";
 import { ageOn, usernameChangeAvailableAt } from "@/lib/validation";
-import type { Backend, PrivateProfile, Profile, Result } from "./types";
+import type { Backend, DmMessage, PrivateProfile, Profile, Result, ThreadSummary } from "./types";
 
 /**
  * DEMO BACKEND — lets you run and click through FoundYou with zero setup.
@@ -14,18 +14,36 @@ import type { Backend, PrivateProfile, Profile, Result } from "./types";
  */
 
 type DemoUser = { id: string; email?: string; passwordHash: string };
-type DemoDb = { users: DemoUser[]; profiles: Profile[]; private: PrivateProfile[] };
+type DemoConnection = { id: string; low: string; high: string; status: "kept" | "removed"; createdAt: number };
+type DemoThread = { id: string; connectionId: string; createdAt: number };
+type DemoMember = { threadId: string; userId: string; pinned: boolean; archived: boolean; muted: boolean; lastReadAt: number | null };
+type DemoDb = {
+  users: DemoUser[]; profiles: Profile[]; private: PrivateProfile[];
+  connections?: DemoConnection[]; threads?: DemoThread[]; members?: DemoMember[]; messages?: DmMessage[];
+};
 
 const FILE = path.join(process.cwd(), ".data", "demo-db.json");
 const COOKIE = "fy_demo_session";
 const SECRET = process.env.DEMO_SESSION_SECRET || "foundyou-demo-secret-change-me";
 
-function load(): DemoDb {
+function load(): Required<DemoDb> {
+  let db: DemoDb;
   try {
-    return JSON.parse(readFileSync(FILE, "utf8")) as DemoDb;
+    db = JSON.parse(readFileSync(FILE, "utf8")) as DemoDb;
   } catch {
-    return { users: [], profiles: [], private: [] };
+    db = { users: [], profiles: [], private: [] };
   }
+  return { connections: [], threads: [], members: [], messages: [], ...db };
+}
+
+/** Mirrors the DB's is_thread_member(): member AND connection still kept. */
+function membership(db: Required<DemoDb>, userId: string, threadId: string) {
+  const th = db.threads.find((t) => t.id === threadId);
+  const conn = th && db.connections.find((c) => c.id === th.connectionId);
+  if (!th || !conn || conn.status !== "kept") return null;
+  const me = db.members.find((m) => m.threadId === threadId && m.userId === userId);
+  const other = db.members.find((m) => m.threadId === threadId && m.userId !== userId);
+  return me && other ? { th, conn, me, other } : null;
 }
 function save(db: DemoDb) {
   mkdirSync(path.dirname(FILE), { recursive: true });
@@ -194,4 +212,142 @@ export const demoBackend: Backend = {
   // Demo mode keeps no session history (matches live only in memory).
   async recordSessionStart() {},
   async recordSessionEnd() {},
+
+  // ── Keep + DMs (same rules as supabase/migrations/20261210000003_keep_and_dms.sql)
+
+  async keepSession(rec, messages) {
+    const db = load();
+    const [low, high] = rec.a < rec.b ? [rec.a, rec.b] : [rec.b, rec.a];
+    let conn = db.connections.find((c) => c.low === low && c.high === high);
+    if (!conn) {
+      conn = { id: randomUUID(), low, high, status: "kept", createdAt: Date.now() };
+      db.connections.push(conn);
+    }
+    conn.status = "kept";
+    let th = db.threads.find((t) => t.connectionId === conn.id);
+    if (!th) {
+      th = { id: randomUUID(), connectionId: conn.id, createdAt: Date.now() };
+      db.threads.push(th);
+    }
+    for (const u of [rec.a, rec.b]) {
+      const m = db.members.find((x) => x.threadId === th.id && x.userId === u);
+      if (m) Object.assign(m, { archived: false, lastReadAt: Date.now() });
+      else db.members.push({ threadId: th.id, userId: u, pinned: false, archived: false, muted: false, lastReadAt: Date.now() });
+    }
+    const ids = new Set(db.messages.map((m) => m.id));
+    for (const m of messages) {
+      if (ids.has(m.id) || (m.senderId !== rec.a && m.senderId !== rec.b)) continue;
+      if (m.kind !== "icebreaker" && !m.body) continue;
+      const reactions = Object.fromEntries(Object.entries(m.reactions ?? {}).filter(([u]) => u === rec.a || u === rec.b));
+      db.messages.push({
+        id: m.id, threadId: th.id, senderId: m.senderId, kind: m.kind === "icebreaker" ? "system" : "text",
+        body: m.kind === "icebreaker" ? `ib:${rec.mode}:${m.key}` : m.body!.slice(0, 2000),
+        replyTo: null, at: m.at, reactions, fromRandom: true,
+      });
+      ids.add(m.id);
+    }
+    for (const m of messages) {
+      const row = db.messages.find((x) => x.id === m.id && x.threadId === th.id);
+      if (row && m.replyTo && db.messages.some((x) => x.id === m.replyTo && x.threadId === th.id)) row.replyTo = m.replyTo;
+    }
+    if (!ids.has(rec.id)) {
+      db.messages.push({ id: rec.id, threadId: th.id, senderId: null, kind: "system", body: "kept", replyTo: null, at: Date.now(), reactions: {}, fromRandom: false });
+    }
+    save(db);
+    return th.id;
+  },
+
+  async listThreads(userId) {
+    const db = load();
+    const out: ThreadSummary[] = [];
+    for (const me of db.members.filter((m) => m.userId === userId)) {
+      const mem = membership(db, userId, me.threadId);
+      const partner = mem && db.profiles.find((p) => p.id === mem.other.userId);
+      if (!mem || !partner) continue;
+      const msgs = db.messages.filter((m) => m.threadId === me.threadId);
+      const last = msgs.reduce<DmMessage | null>((a, m) => (!a || m.at > a.at ? m : a), null);
+      out.push({
+        threadId: me.threadId,
+        partner: {
+          id: partner.id, username: partner.username, avatar_emoji: partner.avatar_emoji, avatar_color: partner.avatar_color,
+          country: partner.country, hide_online: partner.hide_online,
+        },
+        last: last ? { kind: last.kind, body: last.body, senderId: last.senderId, at: last.at } : null,
+        unread: msgs.filter((m) => m.senderId && m.senderId !== userId && m.at > (me.lastReadAt ?? -Infinity)).length,
+        pinned: me.pinned, archived: me.archived, muted: me.muted, keptAt: mem.conn.createdAt,
+      });
+    }
+    return out.sort((a, b) => Number(b.pinned) - Number(a.pinned) || (b.last?.at ?? b.keptAt) - (a.last?.at ?? a.keptAt));
+  },
+
+  async getThread(userId, threadId) {
+    const db = load();
+    const mem = membership(db, userId, threadId);
+    const p = mem && db.profiles.find((x) => x.id === mem.other.userId);
+    if (!mem || !p) return null;
+    const { id, username, avatar_emoji, avatar_color, bio, country, interests, languages, hide_online } = p;
+    return {
+      threadId, partner: { id, username, avatar_emoji, avatar_color, bio, country, interests, languages, hide_online },
+      pinned: mem.me.pinned, archived: mem.me.archived, muted: mem.me.muted, partnerLastReadAt: mem.other.lastReadAt,
+    };
+  },
+
+  async listMessages(userId, threadId, before, limit) {
+    const db = load();
+    if (!membership(db, userId, threadId)) return [];
+    return db.messages
+      .filter((m) => m.threadId === threadId && (before === null || m.at < before))
+      .sort((a, b) => a.at - b.at)
+      .slice(-limit);
+  },
+
+  async sendDm(userId, threadId, m) {
+    const db = load();
+    if (!membership(db, userId, threadId)) return null;
+    if (db.messages.some((x) => x.id === m.id)) return db.messages.find((x) => x.id === m.id)!;
+    const msg: DmMessage = {
+      id: m.id, threadId, senderId: userId, kind: "text", body: m.body, replyTo: m.replyTo, at: Date.now(),
+      reactions: {}, fromRandom: false,
+    };
+    db.messages.push(msg);
+    save(db);
+    return msg;
+  },
+
+  async reactDm(userId, threadId, messageId, emoji) {
+    const db = load();
+    const msg = membership(db, userId, threadId) && db.messages.find((m) => m.id === messageId && m.threadId === threadId);
+    if (!msg) return false;
+    if (emoji) msg.reactions[userId] = emoji;
+    else delete msg.reactions[userId];
+    save(db);
+    return true;
+  },
+
+  async markRead(userId, threadId) {
+    const db = load();
+    const mem = membership(db, userId, threadId);
+    if (!mem) return null;
+    mem.me.lastReadAt = Date.now();
+    save(db);
+    return mem.me.lastReadAt;
+  },
+
+  async setThreadFlags(userId, threadId, flags) {
+    const db = load();
+    const mem = membership(db, userId, threadId);
+    if (!mem) return false;
+    Object.assign(mem.me, flags);
+    save(db);
+    return true;
+  },
+
+  async removeConnection(userId, threadId) {
+    const db = load();
+    const mem = membership(db, userId, threadId);
+    if (!mem) return null;
+    mem.conn.status = "removed";
+    save(db);
+    return mem.other.userId;
+  },
 };

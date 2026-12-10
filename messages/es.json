@@ -90,7 +90,16 @@
     "searchPlaceholder": "Busca entre tus conexiones",
     "emptyTitle": "Aún no tienes conexiones",
     "emptyBody": "Cuando tú y un desconocido toquen Guardar, aparecerá aquí.",
-    "emptyCta": "Encontrar a alguien"
+    "emptyCta": "Encontrar a alguien",
+    "noResults": "Ninguna conexión coincide con «{q}».",
+    "showArchived": "Archivados ({count})",
+    "hideArchived": "Ocultar archivados",
+    "you": "Tú: ",
+    "icebreaker": "🎲 Rompehielos",
+    "keptMarker": "💛 Guardaron este chat",
+    "pinned": "Fijado",
+    "muted": "Silenciado",
+    "newChat": "Nuevo"
   },
   "profile": {
     "title": "Perfil",
@@ -222,6 +231,41 @@
         "6": "¿Qué te hace sentir más tú?",
         "7": "¿Qué pregunta te gustaría que te hicieran más?"
       }
-    }
+    },
+    "keep": "Guardar",
+    "kept": "Guardado",
+    "keepWaiting": "Esperando a que {name} toque Guardar…",
+    "partnerWantsKeep": "{name} quiere guardar este chat 💛",
+    "keepIt": "Guardarlo",
+    "keptTitle": "¡FoundYou! 🎉",
+    "keptBody": "Tú y {name} guardaron este chat. Encuéntralo cuando quieras en Chats.",
+    "openChat": "Abrir chat",
+    "retainedNote": "Se conserva 10 minutos por si los dos quieren guardarlo.",
+    "keepFailed": "No se pudo guardar el chat. Toca Guardar otra vez."
+  },
+  "dm": {
+    "online": "En línea",
+    "lastSeen": "Visto {time}",
+    "keptOn": "💛 Guardaron este chat · {date}",
+    "placeholder": "Mensaje para {name}",
+    "seen": "Visto",
+    "more": "Más opciones",
+    "pin": "Fijar chat",
+    "unpin": "Desfijar chat",
+    "archive": "Archivar",
+    "unarchive": "Desarchivar",
+    "mute": "Silenciar notificaciones",
+    "unmute": "Activar notificaciones",
+    "remove": "Eliminar conexión",
+    "removeTitle": "¿Eliminar a {name}?",
+    "removeBody": "Este chat desaparecerá para los dos y no podrán escribirse.",
+    "removeConfirm": "Eliminar",
+    "cancel": "Cancelar",
+    "removed": "Esta conexión fue eliminada.",
+    "backToChats": "Volver a Chats",
+    "loadOlder": "Cargar mensajes anteriores",
+    "cantMessage": "No puedes escribir a esta persona.",
+    "typing": "escribiendo…",
+    "firstChat": "Su primer chat"
   }
 }

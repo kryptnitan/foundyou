@@ -6,9 +6,9 @@ FoundYou is a global, mobile-first stranger-chat app for friendship, dating and 
 Get matched 1:1 with a random person. If you **both** tap **Keep**, the chat becomes a
 permanent DM you can find again by username. Otherwise it disappears.
 
-> Status: **M2 complete**: random matching by mode (Friends / Dating / Just Talk) and live,
-> disappearing chats with typing, seen receipts, reactions, replies and icebreakers in 6 languages.
-> Next: **M3**, mutual Keep → permanent DMs, connections and search.
+> Status: **M3 complete**: tap **Keep**; when both people keep a chat it becomes a permanent DM.
+> Chats list with search, unread badges, pin / mute / archive / remove, read receipts and online status.
+> Next: **M4**, safety: AI moderation, reports, blocks and an admin dashboard.
 
 ## Stack
 
@@ -51,7 +51,8 @@ Add `https://YOUR-DOMAIN/auth/callback` to the redirect allow-list, then set
 1. Create a Redis database at [upstash.com](https://upstash.com) (pick the region closest to your Vercel region).
 2. Copy the **REST URL** and **REST token** into `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`.
 3. Supabase → **SQL Editor** → run `supabase/migrations/20261210000002_realtime.sql`
-   (lets each user receive events on their own private channel only).
+   (lets each user receive events on their own private channel only), then
+   `supabase/migrations/20261210000003_keep_and_dms.sql` (Keep + DMs).
 
 Production refuses to start matching without Redis: an in-memory queue can't pair users across serverless instances.
 
@@ -74,8 +75,9 @@ Production refuses to start matching without Redis: an in-memory queue can't pai
 ## How privacy is enforced
 
 - **Random chats are ephemeral.** Message text lives only in Redis (30-minute TTL) and is deleted the moment
-  a chat ends. Postgres only records that a chat happened (who, mode, when), never what was said. M3 will
-  copy a chat to Postgres only when both people tap Keep.
+  a chat ends, unless someone tapped Keep, in which case it's held for 10 minutes so the other person can
+  Keep too. A chat reaches Postgres only through `keep_session()`, and only when **both** people keep it.
+- **Kept pairs aren't random-matched again.** They talk in their DM. Removing a connection lifts this.
 - **Atomic matching.** Pairing runs as a single Redis Lua script, so nobody can land in two chats at once.
 - **Private realtime channels.** Each user can only listen on their own channel; only the server publishes.
 - **No DM without mutual Keep.** Threads/messages are guarded by Row Level Security, not just app code.
@@ -84,7 +86,7 @@ Production refuses to start matching without Redis: an in-memory queue can't pai
 - **Private data stays private.** DOB and dating preferences live in `profile_private`, readable only by
   the owner. Not even admins can read it through the API.
 
-See `supabase/tests/`: 43 SQL checks, plus `tests/unit/match-store.test.ts` for the matching rules.
+See `supabase/tests/`: 68 SQL checks, plus `tests/unit/match-store.test.ts` for the matching rules.
 
 ## Project layout
 
@@ -98,8 +100,10 @@ src/components/           UI components + forms
 src/lib/                  Shared constants, validation (Zod), helpers
 src/server/               Server-only: backend (Supabase | demo), actions, rate limiting
 src/server/match/         Matching engine: Redis Lua scripts + in-memory store (same rules, contract-tested)
-src/server/chat/          Chat service behind /api/chat/[action]
-src/components/chat/      Chat screen: searching, room, bubbles, dialogs
+src/server/chat/          Random-chat service behind /api/chat/[action] (incl. Keep)
+src/server/dm/            DM service behind /api/dm/[action]
+src/components/chat/      Chat screen: searching, room, bubbles, dialogs, Keep
+src/components/dm/        Chats list + DM screen
 tests/unit/               Vitest
 ```
 
@@ -107,7 +111,7 @@ tests/unit/               Vitest
 
 - [x] **M1**: Setup, design tokens, branding, i18n, auth, 18+ gate, profiles
 - [x] **M2**: Mode-based random matching + ephemeral chat
-- [ ] **M3**: Mutual Keep, Connections, DMs, search
+- [x] **M3**: Mutual Keep, Connections, DMs, search
 - [ ] **M4**: Safety: AI moderation, reports, blocks, rate limits, admin dashboard
 - [ ] **M5**: Push notifications, PWA install, translation, legal pages, polish, deploy
 

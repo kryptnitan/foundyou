@@ -1,6 +1,8 @@
 "use client";
 import { useTranslations } from "next-intl";
-import { Link, usePathname } from "@/i18n/navigation";
+import { useRef } from "react";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { useUserEvents } from "@/lib/useUserEvents";
 import { cn } from "@/lib/cn";
 
 const items = [
@@ -9,9 +11,20 @@ const items = [
   { href: "/profile", key: "profile", icon: ProfileIcon },
 ] as const;
 
-export function BottomNav() {
+export function BottomNav({ me, unread }: { me: string; unread: number }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
+  const router = useRouter();
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Keep the unread badge fresh: new DMs, reads, new connections.
+  useUserEvents(me, (e) => {
+    const relevant =
+      (e.type === "dm_message" && e.msg.senderId !== me) || (e.type === "dm_read" && e.by === me) ||
+      e.type === "kept" || e.type === "dm_removed";
+    if (!relevant) return;
+    if (pending.current) clearTimeout(pending.current);
+    pending.current = setTimeout(() => router.refresh(), 400);
+  });
   return (
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-sand bg-surface/95 backdrop-blur">
       <ul className="mx-auto flex max-w-md justify-around px-2 pt-1.5">
@@ -27,8 +40,13 @@ export function BottomNav() {
                   active ? "text-coral-ink" : "text-cocoa hover:text-espresso",
                 )}
               >
-                <span className={cn("rounded-full px-4 py-1 transition", active && "bg-coral/15")}>
+                <span className={cn("relative rounded-full px-4 py-1 transition", active && "bg-coral/15")}>
                   <Icon active={active} />
+                  {key === "chats" && unread > 0 && (
+                    <span className="absolute -top-1 end-1 min-w-5 rounded-full border-2 border-surface bg-coral px-1 text-center text-[10px] font-black leading-4 text-white">
+                      {unread > 99 ? "99+" : unread}
+                    </span>
+                  )}
                 </span>
                 {t(key)}
               </Link>

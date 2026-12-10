@@ -90,7 +90,16 @@
     "searchPlaceholder": "Busque suas conexões",
     "emptyTitle": "Nenhuma conexão ainda",
     "emptyBody": "Quando você e um estranho tocarem em Manter, ele vai aparecer aqui.",
-    "emptyCta": "Encontrar alguém"
+    "emptyCta": "Encontrar alguém",
+    "noResults": "Nenhuma conexão corresponde a “{q}”.",
+    "showArchived": "Arquivados ({count})",
+    "hideArchived": "Ocultar arquivados",
+    "you": "Você: ",
+    "icebreaker": "🎲 Quebra-gelo",
+    "keptMarker": "💛 Vocês mantiveram este chat",
+    "pinned": "Fixado",
+    "muted": "Silenciado",
+    "newChat": "Novo"
   },
   "profile": {
     "title": "Perfil",
@@ -222,6 +231,41 @@
         "6": "O que faz você se sentir mais você?",
         "7": "Que pergunta você queria que te fizessem mais?"
       }
-    }
+    },
+    "keep": "Manter",
+    "kept": "Mantido",
+    "keepWaiting": "Esperando {name} tocar em Manter…",
+    "partnerWantsKeep": "{name} quer manter este chat 💛",
+    "keepIt": "Manter",
+    "keptTitle": "FoundYou! 🎉",
+    "keptBody": "Você e {name} mantiveram este chat. Encontre-o quando quiser em Chats.",
+    "openChat": "Abrir chat",
+    "retainedNote": "Guardado por 10 minutos caso vocês dois queiram mantê-lo.",
+    "keepFailed": "Não foi possível salvar o chat. Toque em Manter de novo."
+  },
+  "dm": {
+    "online": "Online",
+    "lastSeen": "Visto {time}",
+    "keptOn": "💛 Vocês mantiveram este chat · {date}",
+    "placeholder": "Mensagem para {name}",
+    "seen": "Visto",
+    "more": "Mais opções",
+    "pin": "Fixar chat",
+    "unpin": "Desafixar chat",
+    "archive": "Arquivar",
+    "unarchive": "Desarquivar",
+    "mute": "Silenciar notificações",
+    "unmute": "Ativar notificações",
+    "remove": "Remover conexão",
+    "removeTitle": "Remover {name}?",
+    "removeBody": "Este chat vai sumir para os dois e vocês não poderão trocar mensagens.",
+    "removeConfirm": "Remover",
+    "cancel": "Cancelar",
+    "removed": "Esta conexão foi removida.",
+    "backToChats": "Voltar aos chats",
+    "loadOlder": "Carregar mensagens anteriores",
+    "cantMessage": "Você não pode mandar mensagem para esta pessoa.",
+    "typing": "digitando…",
+    "firstChat": "O primeiro chat de vocês"
   }
 }

@@ -43,9 +43,16 @@ export type MatchTuning = {
   staleMs: number;
   /** After a chat ends, the same pair won't be re-matched for this long. */
   avoidMs: number;
+  /** If someone tapped Keep, an ended chat is held this long so the other person can Keep too. */
+  keepWindowMs: number;
 };
 
-export const DEFAULT_TUNING: MatchTuning = { relaxAfterMs: 10_000, staleMs: 30_000, avoidMs: 10 * 60_000 };
+export const DEFAULT_TUNING: MatchTuning = {
+  relaxAfterMs: 10_000, staleMs: 30_000, avoidMs: 10 * 60_000, keepWindowMs: 10 * 60_000,
+};
+
+export type EndResult = SessionRec & { retained: boolean };
+export type KeepResult = { rec: SessionRec; keepers: string[]; mutual: boolean; ended: boolean };
 
 /** Chats: TTL of ephemeral messages after last activity; max messages kept. */
 export const CHAT_TTL_SECONDS = 30 * 60;
@@ -63,8 +70,18 @@ export interface MatchStore {
   getActive(userId: string): Promise<SessionRec | null>;
   touch(userId: string, now: number): Promise<void>;
   lastSeen(userId: string): Promise<number | null>;
-  /** Ends the session if `userId` is in it. Deletes its messages. Returns the ended session or null. */
-  endSession(sessionId: string, userId: string, now: number, tuning?: MatchTuning): Promise<SessionRec | null>;
+  /**
+   * Ends the session if `userId` is in it. If nobody tapped Keep, its messages are deleted immediately;
+   * otherwise they're held for the keep window (retained = true). Returns null if not a participant.
+   */
+  endSession(sessionId: string, userId: string, now: number, tuning?: MatchTuning): Promise<EndResult | null>;
+  /** Record a Keep tap on an active or retained session. `mutual` = both people have now kept it. */
+  keep(sessionId: string, userId: string): Promise<KeepResult | null>;
+  getKeepers(sessionId: string): Promise<string[]>;
+  /** After the kept chat is safely in Postgres: delete it from Redis and never random-match this pair again. */
+  finalizeKept(sessionId: string): Promise<SessionRec | null>;
+  /** Allow a pair to be random-matched again (e.g. after removing a connection). */
+  unavoid(a: string, b: string): Promise<void>;
   /** Appends only if the session is still active. */
   appendMessage(sessionId: string, msg: ChatMsg): Promise<boolean>;
   getMessages(sessionId: string): Promise<ChatMsg[]>;

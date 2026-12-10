@@ -163,4 +163,62 @@ describe.each(stores)("%s store", (_name, make) => {
     expect(sessions.size).toBe(6);
     for (const u of users) expect(await s.getActive(u)).not.toBeNull();
   });
+
+  // ── Keep ────────────────────────────────────────────────────────────
+  const pair = async () => {
+    await join(ticket("ana"));
+    await join(ticket("ben"));
+    const rec = (await match("ben"))!;
+    await s.appendMessage(rec.id, { id: "m1", senderId: "ana", kind: "text", body: "hi", at: T0 });
+    return rec;
+  };
+
+  it("one Keep is not mutual; the second one is", async () => {
+    const rec = await pair();
+    const first = await s.keep(rec.id, "ana");
+    expect(first).toMatchObject({ mutual: false, ended: false, keepers: ["ana"] });
+    expect(await s.keep(rec.id, "ana")).toMatchObject({ mutual: false }); // tapping twice changes nothing
+    const second = await s.keep(rec.id, "ben");
+    expect(second?.mutual).toBe(true);
+    expect((await s.getKeepers(rec.id)).sort()).toEqual(["ana", "ben"]);
+  });
+
+  it("strangers can't keep someone else's chat", async () => {
+    const rec = await pair();
+    expect(await s.keep(rec.id, "eve")).toBeNull();
+  });
+
+  it("without any Keep, ending deletes everything and Keep is no longer possible", async () => {
+    const rec = await pair();
+    expect((await s.endSession(rec.id, "ana", T0))?.retained).toBe(false);
+    expect(await s.getMessages(rec.id)).toHaveLength(0);
+    expect(await s.keep(rec.id, "ben")).toBeNull();
+  });
+
+  it("if one person kept it, the ended chat is held so the other can still Keep", async () => {
+    const rec = await pair();
+    await s.keep(rec.id, "ana");
+    expect((await s.endSession(rec.id, "ben", T0))?.retained).toBe(true);
+    expect(await s.getActive("ana")).toBeNull();
+    expect(await s.getMessages(rec.id)).toHaveLength(1); // held, not deleted
+    expect(await s.appendMessage(rec.id, { id: "m2", senderId: "ana", kind: "text", body: "x", at: T0 })).toBe(false);
+    const late = await s.keep(rec.id, "ben");
+    expect(late).toMatchObject({ mutual: true, ended: true });
+  });
+
+  it("finalizing a kept chat clears it from Redis and the pair is never random-matched again", async () => {
+    const rec = await pair();
+    await s.keep(rec.id, "ana");
+    await s.keep(rec.id, "ben");
+    expect((await s.finalizeKept(rec.id))?.id).toBe(rec.id);
+    expect(await s.getActive("ana")).toBeNull();
+    expect(await s.getMessages(rec.id)).toHaveLength(0);
+    expect(await s.getKeepers(rec.id)).toHaveLength(0);
+    const later = T0 + 24 * 3600_000;
+    await join(ticket("ana", { joinedAt: later }), later);
+    await join(ticket("ben", { joinedAt: later }), later);
+    expect(await match("ben", later)).toBeNull();
+    await s.unavoid("ana", "ben"); // e.g. after they remove each other as connections
+    expect(await match("ben", later)).not.toBeNull();
+  });
 });

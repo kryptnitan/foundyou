@@ -99,11 +99,12 @@ return rec
 `;
 
 /**
- * KEYS: sessions, active, avoid, messages, reactions
- * ARGV: sessionId, userId, now, avoidMs
+ * KEYS: sessions, active, avoid, messages, reactions, keepers, retained
+ * ARGV: sessionId, userId, now, avoidMs, keepWindowSeconds
+ * Returns { sessionJson, retained "1"|"0" } or false.
  */
 export const END_SESSION = `${helpers}
-local sid, uid, now, avoidMs = ARGV[1], ARGV[2], tonumber(ARGV[3]), tonumber(ARGV[4])
+local sid, uid, now, avoidMs, keepSec = ARGV[1], ARGV[2], tonumber(ARGV[3]), tonumber(ARGV[4]), tonumber(ARGV[5])
 local raw = redis.call('HGET', KEYS[1], sid)
 if not raw then return false end
 local rec = cjson.decode(raw)
@@ -112,8 +113,56 @@ redis.call('HDEL', KEYS[1], sid)
 for _, u in ipairs({ rec.a, rec.b }) do
   if redis.call('HGET', KEYS[2], u) == sid then redis.call('HDEL', KEYS[2], u) end
 end
-redis.call('ZADD', KEYS[3], now + avoidMs, pairkey(rec.a, rec.b))
-redis.call('DEL', KEYS[4], KEYS[5]) -- ephemeral: message content is gone for good
+local pk = pairkey(rec.a, rec.b)
+if redis.call('ZSCORE', KEYS[3], pk) ~= 'inf' then redis.call('ZADD', KEYS[3], now + avoidMs, pk) end
+if redis.call('SCARD', KEYS[6]) > 0 then
+  -- someone tapped Keep: hold the chat briefly so the other person can Keep too
+  redis.call('SET', KEYS[7], raw, 'EX', keepSec)
+  redis.call('EXPIRE', KEYS[4], keepSec)
+  redis.call('EXPIRE', KEYS[5], keepSec)
+  redis.call('EXPIRE', KEYS[6], keepSec)
+  return { raw, '1' }
+end
+redis.call('DEL', KEYS[4], KEYS[5], KEYS[6]) -- ephemeral: message content is gone for good
+return { raw, '0' }
+`;
+
+/**
+ * KEYS: sessions, retained, keepers. ARGV: sessionId, userId
+ * Returns { sessionJson, ended "1"|"0", keeper1, keeper2? } or false.
+ */
+export const KEEP = `
+local raw = redis.call('HGET', KEYS[1], ARGV[1])
+local ended = '0'
+if not raw then
+  raw = redis.call('GET', KEYS[2])
+  ended = '1'
+end
+if not raw then return false end
+local rec = cjson.decode(raw)
+if rec.a ~= ARGV[2] and rec.b ~= ARGV[2] then return false end
+redis.call('SADD', KEYS[3], ARGV[2])
+if ended == '1' then redis.call('EXPIRE', KEYS[3], math.max(redis.call('TTL', KEYS[2]), 1)) end
+local out = { raw, ended }
+for _, m in ipairs(redis.call('SMEMBERS', KEYS[3])) do table.insert(out, m) end
+return out
+`;
+
+/**
+ * KEYS: sessions, active, avoid, messages, reactions, keepers, retained. ARGV: sessionId
+ * Called once the kept chat is safely in Postgres.
+ */
+export const FINALIZE_KEPT = `${helpers}
+local sid = ARGV[1]
+local raw = redis.call('HGET', KEYS[1], sid) or redis.call('GET', KEYS[7])
+if not raw then return false end
+local rec = cjson.decode(raw)
+redis.call('HDEL', KEYS[1], sid)
+for _, u in ipairs({ rec.a, rec.b }) do
+  if redis.call('HGET', KEYS[2], u) == sid then redis.call('HDEL', KEYS[2], u) end
+end
+redis.call('ZADD', KEYS[3], '+inf', pairkey(rec.a, rec.b)) -- kept pairs are never random-matched again
+redis.call('DEL', KEYS[4], KEYS[5], KEYS[6], KEYS[7])
 return raw
 `;
 

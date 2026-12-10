@@ -2,7 +2,9 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { supabaseAdmin, supabaseServer } from "../supabase/server";
-import type { Backend, PrivateProfile, Profile, PublicProfile, Result } from "./types";
+import type {
+  Backend, DmMessage, DmPartner, PrivateProfile, Profile, PublicProfile, Result, ThreadDetail, ThreadSummary,
+} from "./types";
 
 const PROFILE_COLUMNS =
   "id, username, avatar_emoji, avatar_color, bio, country, interests, languages, hide_online, last_mode, role, status, username_changed_at, created_at";
@@ -177,4 +179,149 @@ export const supabaseBackend: Backend = {
       .is("ended_at", null);
     if (error) console.error("[db] match_sessions end", error.code);
   },
+
+  // ── Keep + DMs. Reads/writes run as the user (RLS); keepSession uses the service role on purpose.
+
+  async keepSession(rec, messages) {
+    const { data, error } = await supabaseAdmin().rpc("keep_session", {
+      p_session: rec.id, p_a: rec.a, p_b: rec.b, p_mode: rec.mode, p_messages: messages,
+    });
+    if (error || !data) throw new Error(`keep_session failed: ${error?.code}`);
+    return data as string;
+  },
+
+  async listThreads() {
+    const sb = await supabaseServer();
+    const { data, error } = await sb.rpc("list_threads");
+    if (error) {
+      console.error("[db] list_threads", error.code);
+      return [];
+    }
+    return (data as ListRow[]).map(toSummary);
+  },
+
+  async getThread(userId, threadId) {
+    const sb = await supabaseServer();
+    const { data: members } = await sb
+      .from("thread_members")
+      .select("user_id, pinned, archived, muted, last_read_at")
+      .eq("thread_id", threadId);
+    const me = members?.find((m) => m.user_id === userId);
+    const other = members?.find((m) => m.user_id !== userId);
+    if (!me || !other) return null;
+    const { data: partner } = await sb
+      .from("profiles")
+      .select("id, username, avatar_emoji, avatar_color, bio, country, interests, languages, hide_online")
+      .eq("id", other.user_id)
+      .maybeSingle();
+    if (!partner) return null;
+    return {
+      threadId, partner: partner as DmPartner, pinned: me.pinned, archived: me.archived, muted: me.muted,
+      partnerLastReadAt: other.last_read_at ? Date.parse(other.last_read_at) : null,
+    } satisfies ThreadDetail;
+  },
+
+  async listMessages(_userId, threadId, before, limit) {
+    const sb = await supabaseServer();
+    let q = sb
+      .from("messages")
+      .select("id, thread_id, sender_id, kind, body, reply_to_id, created_at, from_random_chat")
+      .eq("thread_id", threadId)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (before) q = q.lt("created_at", new Date(before).toISOString());
+    const { data } = await q;
+    const rows = (data ?? []) as MsgRow[];
+    const reactions = await loadReactions(rows.map((r) => r.id));
+    return rows.reverse().map((r) => toDm(r, reactions.get(r.id)));
+  },
+
+  async sendDm(_userId, threadId, m) {
+    const sb = await supabaseServer();
+    const { data, error } = await sb
+      .from("messages")
+      .insert({ id: m.id, thread_id: threadId, sender_id: _userId, body: m.body, reply_to_id: m.replyTo })
+      .select("id, thread_id, sender_id, kind, body, reply_to_id, created_at, from_random_chat")
+      .single();
+    if (error || !data) return null; // RLS: not a member / removed / blocked
+    return toDm(data as MsgRow, undefined);
+  },
+
+  async reactDm(userId, _threadId, messageId, emoji) {
+    const sb = await supabaseServer();
+    const del = await sb.from("message_reactions").delete().eq("message_id", messageId).eq("user_id", userId);
+    if (del.error) return false;
+    if (!emoji) return true;
+    const { error } = await sb.from("message_reactions").insert({ message_id: messageId, user_id: userId, emoji });
+    return !error;
+  },
+
+  async markRead(userId, threadId) {
+    const sb = await supabaseServer();
+    const at = new Date().toISOString();
+    const { data } = await sb
+      .from("thread_members")
+      .update({ last_read_at: at })
+      .eq("thread_id", threadId)
+      .eq("user_id", userId)
+      .select("thread_id");
+    return data?.length ? Date.parse(at) : null;
+  },
+
+  async setThreadFlags(userId, threadId, flags) {
+    const sb = await supabaseServer();
+    const { data } = await sb
+      .from("thread_members")
+      .update(flags)
+      .eq("thread_id", threadId)
+      .eq("user_id", userId)
+      .select("thread_id");
+    return !!data?.length;
+  },
+
+  async removeConnection(_userId, threadId) {
+    const sb = await supabaseServer();
+    const { data, error } = await sb.rpc("remove_connection", { p_thread: threadId });
+    return error ? null : (data as string);
+  },
 };
+
+type ListRow = {
+  thread_id: string; partner_id: string; username: string; avatar_emoji: string; avatar_color: string;
+  country: string | null; hide_online: boolean; last_kind: DmMessage["kind"] | null; last_body: string | null;
+  last_sender: string | null; last_at: string; unread: number; pinned: boolean; archived: boolean; muted: boolean;
+  kept_at: string;
+};
+type MsgRow = {
+  id: string; thread_id: string; sender_id: string | null; kind: DmMessage["kind"]; body: string | null;
+  reply_to_id: string | null; created_at: string; from_random_chat: boolean;
+};
+
+function toSummary(r: ListRow): ThreadSummary {
+  return {
+    threadId: r.thread_id,
+    partner: {
+      id: r.partner_id, username: r.username, avatar_emoji: r.avatar_emoji,
+      avatar_color: r.avatar_color as ThreadSummary["partner"]["avatar_color"], country: r.country, hide_online: r.hide_online,
+    },
+    last: r.last_kind ? { kind: r.last_kind, body: r.last_body, senderId: r.last_sender, at: Date.parse(r.last_at) } : null,
+    unread: r.unread, pinned: r.pinned, archived: r.archived, muted: r.muted, keptAt: Date.parse(r.kept_at),
+  };
+}
+
+function toDm(r: MsgRow, reactions: Record<string, string> | undefined): DmMessage {
+  return {
+    id: r.id, threadId: r.thread_id, senderId: r.sender_id, kind: r.kind, body: r.body, replyTo: r.reply_to_id,
+    at: Date.parse(r.created_at), reactions: reactions ?? {}, fromRandom: r.from_random_chat,
+  };
+}
+
+async function loadReactions(ids: string[]) {
+  const map = new Map<string, Record<string, string>>();
+  if (!ids.length) return map;
+  const sb = await supabaseServer();
+  const { data } = await sb.from("message_reactions").select("message_id, user_id, emoji").in("message_id", ids);
+  for (const r of data ?? []) map.set(r.message_id, { ...(map.get(r.message_id) ?? {}), [r.user_id]: r.emoji });
+  return map;
+}

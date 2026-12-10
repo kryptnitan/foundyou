@@ -17,6 +17,7 @@ const actions = {
   react: chat.react,
   seen: chat.seen,
   leave: chat.leave,
+  keep: chat.keep,
 } as const;
 
 /** Block cross-site requests (sendBeacon uses text/plain, which skips CORS preflight). */

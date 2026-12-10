@@ -90,7 +90,16 @@
     "searchPlaceholder": "Rechercher dans tes contacts",
     "emptyTitle": "Pas encore de contacts",
     "emptyBody": "Quand un inconnu et toi appuyez tous les deux sur Garder, il apparaîtra ici.",
-    "emptyCta": "Trouver quelqu'un"
+    "emptyCta": "Trouver quelqu'un",
+    "noResults": "Aucun contact ne correspond à « {q} ».",
+    "showArchived": "Archivés ({count})",
+    "hideArchived": "Masquer les archivés",
+    "you": "Toi : ",
+    "icebreaker": "🎲 Brise-glace",
+    "keptMarker": "💛 Vous avez gardé ce chat",
+    "pinned": "Épinglé",
+    "muted": "Muet",
+    "newChat": "Nouveau"
   },
   "profile": {
     "title": "Profil",
@@ -222,6 +231,41 @@
         "6": "Qu'est-ce qui te fait te sentir le plus toi-même ?",
         "7": "Quelle question aimerais-tu qu'on te pose plus souvent ?"
       }
-    }
+    },
+    "keep": "Garder",
+    "kept": "Gardé",
+    "keepWaiting": "En attente que {name} appuie sur Garder…",
+    "partnerWantsKeep": "{name} veut garder ce chat 💛",
+    "keepIt": "Le garder",
+    "keptTitle": "FoundYou ! 🎉",
+    "keptBody": "{name} et toi avez gardé ce chat. Retrouve-le à tout moment dans Chats.",
+    "openChat": "Ouvrir le chat",
+    "retainedNote": "Conservé 10 minutes au cas où vous voudriez tous les deux le garder.",
+    "keepFailed": "Impossible d'enregistrer le chat. Appuie à nouveau sur Garder."
+  },
+  "dm": {
+    "online": "En ligne",
+    "lastSeen": "Vu {time}",
+    "keptOn": "💛 Vous avez gardé ce chat · {date}",
+    "placeholder": "Message à {name}",
+    "seen": "Vu",
+    "more": "Plus d'options",
+    "pin": "Épingler",
+    "unpin": "Désépingler",
+    "archive": "Archiver",
+    "unarchive": "Désarchiver",
+    "mute": "Couper les notifications",
+    "unmute": "Réactiver les notifications",
+    "remove": "Retirer le contact",
+    "removeTitle": "Retirer {name} ?",
+    "removeBody": "Ce chat disparaîtra pour vous deux et vous ne pourrez plus vous écrire.",
+    "removeConfirm": "Retirer",
+    "cancel": "Annuler",
+    "removed": "Ce contact a été retiré.",
+    "backToChats": "Retour aux chats",
+    "loadOlder": "Charger les messages précédents",
+    "cantMessage": "Tu ne peux pas écrire à cette personne.",
+    "typing": "écrit…",
+    "firstChat": "Votre premier chat"
   }
 }

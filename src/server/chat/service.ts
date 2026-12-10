@@ -27,6 +27,8 @@ export type SessionView = {
   startedAt: number;
   partner: PublicProfile;
   messages: ChatMsg[];
+  /** user ids who tapped Keep */
+  keepers: string[];
 };
 export type ChatState = { status: "idle" } | { status: "waiting" } | { status: "matched"; session: SessionView };
 
@@ -38,12 +40,13 @@ async function limit(name: string, uid: string, n: number, window: `${number} ${
 
 async function toView(rec: SessionRec, me: string): Promise<SessionView> {
   const store = await matchStore();
-  const [partner, messages] = await Promise.all([
+  const [partner, messages, keepers] = await Promise.all([
     backend().getPublicProfile(partnerOf(rec, me)),
     store.getMessages(rec.id),
+    store.getKeepers(rec.id),
   ]);
   if (!partner) throw new ApiError(410, "partnerGone");
-  return { id: rec.id, mode: rec.mode, startedAt: rec.startedAt, partner, messages };
+  return { id: rec.id, mode: rec.mode, startedAt: rec.startedAt, partner, messages, keepers };
 }
 
 async function endAndNotify(rec: SessionRec, endedBy: string | null, reason: EndReason, now = Date.now()) {
@@ -52,7 +55,7 @@ async function endAndNotify(rec: SessionRec, endedBy: string | null, reason: End
   if (!ended) return; // someone else already ended it
   await backend().recordSessionEnd(rec.id, endedBy, reason);
   const notify = endedBy ? [partnerOf(rec, endedBy)] : [rec.a, rec.b];
-  await publish(notify, { type: "ended", sessionId: rec.id, reason });
+  await publish(notify, { type: "ended", sessionId: rec.id, reason, retained: ended.retained });
 }
 
 /** Returns the caller's active session, ending it first if the partner has vanished. */
@@ -205,4 +208,32 @@ export async function leave(viewer: Profile, input: unknown) {
   const rec = await store.getActive(viewer.id);
   if (rec && rec.id === sessionId) await endAndNotify(rec, viewer.id, reason);
   return { ok: true };
+}
+
+// ─────────────────────────────────────────────────────────── keep
+
+/**
+ * Tap Keep (during the chat, or within 10 minutes after it ended if the other person had kept it).
+ * When both have kept it, the chat is copied to Postgres in one transaction, removed from Redis,
+ * and both people are sent to their new DM.
+ */
+export async function keep(viewer: Profile, input: unknown) {
+  const { sessionId } = idsSchema.parse(input);
+  await limit("keep", viewer.id, 20, "1 m");
+  const store = await matchStore();
+  const res = await store.keep(sessionId, viewer.id);
+  if (!res) throw new ApiError(409, "notInSession");
+  const { rec } = res;
+
+  if (!res.mutual) {
+    await publish([partnerOf(rec, viewer.id)], { type: "keep", sessionId, by: viewer.id });
+    return { status: "pending" as const, keepers: res.keepers };
+  }
+
+  // Both kept it. Safe to run twice (keep_session is idempotent) if both tapped at the same instant.
+  const messages = await store.getMessages(sessionId);
+  const threadId = await backend().keepSession(rec, messages);
+  await store.finalizeKept(sessionId);
+  await publish([rec.a, rec.b], { type: "kept", sessionId, threadId });
+  return { status: "kept" as const, threadId };
 }
