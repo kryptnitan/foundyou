@@ -83,7 +83,6 @@
     "talkTitle": "Só conversar",
     "talkDesc": "Profundo ou aleatório, sem pressão",
     "findCta": "Encontrar alguém",
-    "comingSoon": "O match chega na próxima atualização — seu modo foi salvo.",
     "keepNote": "Os chats somem a menos que os dois toquem em Manter."
   },
   "chats": {
@@ -155,5 +154,74 @@
     "faith": "Fé",
     "languages": "Idiomas",
     "mentalHealth": "Saúde mental"
+  },
+  "chat": {
+    "searchingTitle": "Procurando alguém…",
+    "searchingBody": "Primeiro procuramos pessoas com os mesmos interesses e idiomas que você.",
+    "waited": "{seconds}s",
+    "cancel": "Cancelar",
+    "ephemeralNote": "Este chat some a menos que os dois toquem em Manter.",
+    "keepSoon": "Manter chega na próxima atualização.",
+    "placeholder": "Digite uma mensagem…",
+    "send": "Enviar",
+    "typing": "{name} está digitando…",
+    "seen": "Visto",
+    "icebreaker": "Quebra-gelo",
+    "next": "Próximo",
+    "leaveTitle": "Sair deste chat?",
+    "leaveBody": "Ele não foi mantido, então a conversa inteira vai sumir para sempre.",
+    "leaveConfirm": "Sair",
+    "stay": "Ficar",
+    "endedTitle": "Chat encerrado",
+    "endedSkipped": "{name} seguiu em frente.",
+    "endedLeft": "{name} saiu do chat.",
+    "endedDisconnected": "{name} perdeu a conexão.",
+    "endedYou": "Você saiu do chat.",
+    "deletedNote": "As mensagens deste chat foram apagadas.",
+    "findNew": "Encontrar alguém novo",
+    "changeMode": "Mudar modo",
+    "reply": "Responder",
+    "replyingTo": "Respondendo a {name}",
+    "you": "Você",
+    "sharedInterests": "Vocês dois curtem",
+    "viewProfile": "Ver perfil",
+    "close": "Fechar",
+    "sendFailed": "Não enviado. Toque para tentar de novo.",
+    "reconnecting": "Reconectando…",
+    "tooMany": "Vai com calma 🙂",
+    "matchedWith": "Você está conversando com",
+    "sayHi": "Diga oi 👋 ou mande um quebra-gelo.",
+    "icebreakers": {
+      "friends": {
+        "0": "Qual foi a melhor coisa que aconteceu com você esta semana?",
+        "1": "Se pudesse morar um ano em qualquer cidade, qual seria?",
+        "2": "Que música você não para de ouvir ultimamente?",
+        "3": "Que hobby você gostaria de começar?",
+        "4": "Opinião polêmica: que comida é superestimada?",
+        "5": "Qual foi a coisa mais engraçada que você viu na internet recentemente?",
+        "6": "Praia ou aventura na montanha?",
+        "7": "Em que você é estranhamente bom?"
+      },
+      "dating": {
+        "0": "Como seria seu primeiro encontro perfeito?",
+        "1": "Qual foi a coisa mais espontânea que você já fez?",
+        "2": "Que detalhe pequeno te faz sorrir na hora?",
+        "3": "Você é de acordar cedo ou de dormir tarde?",
+        "4": "Qual é a sua linguagem do amor?",
+        "5": "Que sinal positivo você sempre nota em alguém?",
+        "6": "Se estivéssemos num encontro agora, onde estaríamos?",
+        "7": "Qual foi o melhor elogio que você já recebeu?"
+      },
+      "talk": {
+        "0": "Sobre o que você mudou de ideia recentemente?",
+        "1": "Como é o seu dia perfeito?",
+        "2": "Que sonho você contou para poucas pessoas?",
+        "3": "Qual foi o melhor conselho que você já recebeu?",
+        "4": "O que está na sua cabeça hoje?",
+        "5": "O que você diria para o seu eu mais novo?",
+        "6": "O que faz você se sentir mais você?",
+        "7": "Que pergunta você queria que te fizessem mais?"
+      }
+    }
   }
 }

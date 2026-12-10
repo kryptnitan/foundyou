@@ -83,7 +83,6 @@
     "talkTitle": "Just Talk",
     "talkDesc": "Deep or random, no pressure",
     "findCta": "Find someone",
-    "comingSoon": "Matching goes live in the next update — your mode is saved.",
     "keepNote": "Chats disappear unless you both tap Keep."
   },
   "chats": {
@@ -155,5 +154,74 @@
     "faith": "Faith",
     "languages": "Languages",
     "mentalHealth": "Mental health"
+  },
+  "chat": {
+    "searchingTitle": "Finding someone…",
+    "searchingBody": "We look for people who share your interests and languages first.",
+    "waited": "{seconds}s",
+    "cancel": "Cancel",
+    "ephemeralNote": "This chat disappears unless you both tap Keep.",
+    "keepSoon": "Keep arrives in the next update.",
+    "placeholder": "Type a message…",
+    "send": "Send",
+    "typing": "{name} is typing…",
+    "seen": "Seen",
+    "icebreaker": "Icebreaker",
+    "next": "Next",
+    "leaveTitle": "Leave this chat?",
+    "leaveBody": "It hasn't been kept, so the whole conversation will disappear for good.",
+    "leaveConfirm": "Leave",
+    "stay": "Stay",
+    "endedTitle": "Chat ended",
+    "endedSkipped": "{name} moved on.",
+    "endedLeft": "{name} left the chat.",
+    "endedDisconnected": "{name} lost connection.",
+    "endedYou": "You left the chat.",
+    "deletedNote": "The messages from this chat have been deleted.",
+    "findNew": "Find someone new",
+    "changeMode": "Change mode",
+    "reply": "Reply",
+    "replyingTo": "Replying to {name}",
+    "you": "You",
+    "sharedInterests": "You both like",
+    "viewProfile": "View profile",
+    "close": "Close",
+    "sendFailed": "Not sent. Tap to retry.",
+    "reconnecting": "Reconnecting…",
+    "tooMany": "Slow down a little 🙂",
+    "matchedWith": "You matched with",
+    "sayHi": "Say hi 👋 or send an icebreaker.",
+    "icebreakers": {
+      "friends": {
+        "0": "What's the best thing that happened to you this week?",
+        "1": "If you could live in any city for a year, where would it be?",
+        "2": "What song have you been playing on repeat lately?",
+        "3": "What's a hobby you'd love to get into?",
+        "4": "Hot take: what's an overrated food?",
+        "5": "What's the funniest thing you've seen online recently?",
+        "6": "Beach holiday or mountain adventure?",
+        "7": "What's something you're weirdly good at?"
+      },
+      "dating": {
+        "0": "What does your perfect first date look like?",
+        "1": "What's the most spontaneous thing you've ever done?",
+        "2": "What's a small thing that instantly makes you smile?",
+        "3": "Sunrise person or late-night person?",
+        "4": "What's your love language?",
+        "5": "What's a green flag you always notice in someone?",
+        "6": "If we were on a date right now, where would we be?",
+        "7": "What's the best compliment you've ever received?"
+      },
+      "talk": {
+        "0": "What's something you've changed your mind about recently?",
+        "1": "What does a perfect day look like for you?",
+        "2": "What's a dream you haven't told many people?",
+        "3": "What's the best advice you've ever received?",
+        "4": "What's on your mind today?",
+        "5": "If you could talk to your younger self, what would you say?",
+        "6": "What makes you feel most like yourself?",
+        "7": "What's a question you wish people asked you more?"
+      }
+    }
   }
 }

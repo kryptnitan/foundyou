@@ -1,6 +1,7 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
+import { useRouter } from "@/i18n/navigation";
 import { btn } from "@/components/ui/styles";
 import { cn } from "@/lib/cn";
 import { MODES, type Mode } from "@/lib/constants";
@@ -15,7 +16,7 @@ const style: Record<Mode, { emoji: string; on: string; tint: string; ink: string
 export function ModePicker({ initial }: { initial: Mode }) {
   const t = useTranslations("match");
   const [mode, setMode] = useState<Mode>(initial);
-  const [toast, setToast] = useState(false);
+  const router = useRouter();
   const [, start] = useTransition();
 
   function choose(m: Mode) {
@@ -59,17 +60,11 @@ export function ModePicker({ initial }: { initial: Mode }) {
         })}
       </div>
 
-      <button type="button" onClick={() => setToast(true)} className={cn(btn.primary, "mt-4 w-full py-5 text-xl")}>
+      <button type="button" onClick={() => router.push({ pathname: "/chat", query: { mode } })} className={cn(btn.primary, "mt-4 w-full py-5 text-xl")}>
         {t("findCta")}
       </button>
       <p className="text-center text-sm text-cocoa">🔒 {t("keepNote")}</p>
 
-      {toast && (
-        <div role="status" className="animate-pop-in fixed inset-x-4 bottom-28 z-40 mx-auto max-w-sm rounded-2xl bg-espresso px-4 py-3 text-center text-sm font-semibold text-cream shadow-lift">
-          {t("comingSoon")}
-          <button type="button" onClick={() => setToast(false)} className="ms-3 font-bold text-tangerine">✕</button>
-        </div>
-      )}
     </div>
   );
 }
