@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { DemoBanner } from "@/components/DemoBanner";
+import { UpdatePrompt } from "@/components/UpdatePrompt";
 import { isRtl, routing } from "@/i18n/routing";
 import { isDemoMode } from "@/server/env";
 
@@ -37,6 +38,7 @@ export default async function LocaleLayout({
         <NextIntlClientProvider>
           {isDemoMode() && <DemoBanner />}
           {children}
+          <UpdatePrompt />
         </NextIntlClientProvider>
       </body>
     </html>

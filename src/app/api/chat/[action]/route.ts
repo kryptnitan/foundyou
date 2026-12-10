@@ -39,6 +39,7 @@ async function handle(req: Request, { params }: { params: Promise<{ action: stri
 
   const { profile } = await getViewer();
   if (!profile) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (profile.status !== "active") return NextResponse.json({ error: "suspended" }, { status: 403 });
 
   let body: unknown = {};
   if (req.method === "POST") {

@@ -17,6 +17,8 @@ export interface RedisExec {
   hgetall(key: string): Promise<Record<string, string>>;
   smembers(key: string): Promise<string[]>;
   get(key: string): Promise<string | null>;
+  zcard(key: string): Promise<number>;
+  hlen(key: string): Promise<number>;
   flushPrefix(prefix: string): Promise<void>;
 }
 
@@ -144,6 +146,15 @@ export class RedisStore implements MatchStore {
       [sessionId, `${msgId}|${userId}`, emoji ?? "", String(CHAT_TTL_SECONDS)],
     );
     return Number(res) === 1;
+  }
+
+  async liveStats(now: number, onlineMs: number) {
+    const [seen, friends, dating, talk, activeChats] = await Promise.all([
+      this.r.hgetall(this.k.seen()), this.r.zcard(this.k.q("friends")), this.r.zcard(this.k.q("dating")),
+      this.r.zcard(this.k.q("talk")), this.r.hlen(this.k.sessions()),
+    ]);
+    const online = Object.values(seen ?? {}).filter((t) => now - Number(t) <= onlineMs).length;
+    return { online, queued: { friends: Number(friends), dating: Number(dating), talk: Number(talk) }, activeChats: Number(activeChats) };
   }
 
   async reset() {

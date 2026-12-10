@@ -221,4 +221,13 @@ describe.each(stores)("%s store", (_name, make) => {
     await s.unavoid("ana", "ben"); // e.g. after they remove each other as connections
     expect(await match("ben", later)).not.toBeNull();
   });
+
+  it("live stats count online people, queues and active chats", async () => {
+    await join(ticket("ana"));
+    await join(ticket("ben"));
+    await join(ticket("cat", { mode: "dating" }));
+    await match("ben");
+    await s.touch("ghost", T0 - 120_000); // gone
+    expect(await s.liveStats(T0, 60_000)).toEqual({ online: 3, queued: { friends: 0, dating: 1, talk: 0 }, activeChats: 1 });
+  });
 });

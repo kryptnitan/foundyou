@@ -7,7 +7,6 @@ import { FormError } from "@/components/ui/FormError";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import { card, hint, input, label } from "@/components/ui/styles";
 import { cn } from "@/lib/cn";
-import { flag } from "@/lib/flag";
 import {
   AVATAR_COLORS, AVATAR_EMOJIS, INTERESTS, LANGUAGE_CODES, LANGUAGE_NAMES, MAX_INTERESTS, MAX_LANGUAGES,
   type AvatarColor,
@@ -118,7 +117,7 @@ export function ProfileForm({
         <select id="country" name="country" defaultValue={profile.country ?? ""} className={input}>
           <option value="">{t("noCountry")}</option>
           {countries.map((c) => (
-            <option key={c.code} value={c.code}>{flag(c.code)} {c.name}</option>
+            <option key={c.code} value={c.code}>{c.name}</option>
           ))}
         </select>
       </div>

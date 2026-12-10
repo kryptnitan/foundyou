@@ -158,6 +158,16 @@ export class MemoryStore implements MatchStore {
     this.avoid.delete(pairKey(a, b));
   }
 
+  async liveStats(now: number, onlineMs: number) {
+    let online = 0;
+    for (const t of this.seen.values()) if (now - t <= onlineMs) online++;
+    return {
+      online,
+      queued: { friends: this.q("friends").length, dating: this.q("dating").length, talk: this.q("talk").length },
+      activeChats: this.sessions.size,
+    };
+  }
+
   async appendMessage(sessionId: string, msg: ChatMsg) {
     if (!this.sessions.has(sessionId)) return false;
     const list = this.msgs.get(sessionId) ?? [];

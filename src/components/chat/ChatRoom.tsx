@@ -130,6 +130,7 @@ export function ChatRoom({ me, initialMode }: { me: { id: string; interests: str
           }
         } catch (e) {
           if (e instanceof ChatApiError && e.status === 401) return router.replace("/login");
+          if (e instanceof ChatApiError && e.status === 403) return router.replace("/suspended");
           await sleep(e instanceof ChatApiError && e.status === 429 ? 8_000 : 2_000);
         }
         await sleep(SEARCH_POLL_MS);
@@ -182,6 +183,7 @@ export function ChatRoom({ me, initialMode }: { me: { id: string; interests: str
   useUserEvents(
     me.id,
     (e: ServerEvent) => {
+      if (e.type === "account") return router.replace("/suspended");
       if (!("sessionId" in e)) return; // DM events are handled elsewhere
       if (e.type === "kept") {
         const name = sessionRef.current ? `@${sessionRef.current.partner.username}` : (ended?.name ?? "");

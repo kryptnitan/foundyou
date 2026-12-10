@@ -58,6 +58,14 @@ async function endAndNotify(rec: SessionRec, endedBy: string | null, reason: End
   await publish(notify, { type: "ended", sessionId: rec.id, reason, retained: ended.retained });
 }
 
+/** Admin action: pull a user out of any queue and end their current chat (partner is notified). */
+export async function forceEnd(userId: string) {
+  const store = await matchStore();
+  for (const m of ["friends", "dating", "talk"] as const) await store.cancel(userId, m);
+  const rec = await store.getActive(userId);
+  if (rec) await endAndNotify(rec, userId, "left");
+}
+
 /** Returns the caller's active session, ending it first if the partner has vanished. */
 async function liveSession(uid: string, now = Date.now()) {
   const store = await matchStore();

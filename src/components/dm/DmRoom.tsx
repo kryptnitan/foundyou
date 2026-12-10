@@ -8,7 +8,7 @@ import { chatApi, ChatApiError } from "@/components/chat/api";
 import { btn } from "@/components/ui/styles";
 import { Link, useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
-import { flag } from "@/lib/flag";
+import { Flag } from "@/components/Flag";
 import { useUserEvents } from "@/lib/useUserEvents";
 import type { DmMessage, ThreadDetail } from "@/server/backend/types";
 import { dmApi, type Presence } from "./api";
@@ -238,7 +238,7 @@ export function DmRoom({
             </span>
             <span className="min-w-0">
               <span className="block truncate font-display font-black" dir="ltr">
-                {name} {thread.partner.country && <span aria-hidden="true">{flag(thread.partner.country)}</span>}
+                {name} {thread.partner.country && <Flag code={thread.partner.country} />}
               </span>
               <span className={cn("block text-xs", typing ? "font-bold text-coral-ink" : presence?.online ? "font-semibold text-mint-ink" : "text-cocoa")}>
                 {typing ? t("typing") : status ?? " "}

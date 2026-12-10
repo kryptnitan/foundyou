@@ -18,6 +18,7 @@ export default async function ChatPage({
   const { user, profile } = await getViewer();
   if (!user) redirect({ href: "/login", locale });
   if (!profile) redirect({ href: "/onboarding/account", locale });
+  if (profile!.status !== "active") redirect({ href: "/suspended", locale });
   const parsed = modeSchema.safeParse((await searchParams).mode);
   const mode = parsed.success ? parsed.data : profile!.last_mode;
   return <ChatRoom me={{ id: profile!.id, interests: profile!.interests }} initialMode={mode} />;
