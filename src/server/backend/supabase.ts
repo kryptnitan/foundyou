@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { supabaseAdmin, supabaseServer } from "../supabase/server";
-import type { Backend, PrivateProfile, Profile, Result } from "./types";
+import type { Backend, PrivateProfile, Profile, PublicProfile, Result } from "./types";
 
 const PROFILE_COLUMNS =
   "id, username, avatar_emoji, avatar_color, bio, country, interests, languages, hide_online, last_mode, role, status, username_changed_at, created_at";
@@ -150,5 +150,31 @@ export const supabaseBackend: Backend = {
     const sb = await supabaseServer();
     const { data, error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
     return error ? null : data.url;
+  },
+
+  async getPublicProfile(userId) {
+    // Service role is safe here: callers verify the match first, and only public columns are read.
+    const { data } = await supabaseAdmin()
+      .from("profiles")
+      .select("id, username, avatar_emoji, avatar_color, bio, country, interests, languages")
+      .eq("id", userId)
+      .maybeSingle();
+    return (data as PublicProfile | null) ?? null;
+  },
+
+  async recordSessionStart(s) {
+    const { error } = await supabaseAdmin().from("match_sessions").insert({
+      id: s.id, mode: s.mode, user_a: s.a, user_b: s.b, started_at: new Date(s.startedAt).toISOString(),
+    });
+    if (error) console.error("[db] match_sessions insert", error.code);
+  },
+
+  async recordSessionEnd(id, endedBy, reason) {
+    const { error } = await supabaseAdmin()
+      .from("match_sessions")
+      .update({ ended_at: new Date().toISOString(), ended_by: endedBy, end_reason: reason })
+      .eq("id", id)
+      .is("ended_at", null);
+    if (error) console.error("[db] match_sessions end", error.code);
   },
 };

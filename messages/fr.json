@@ -83,7 +83,6 @@
     "talkTitle": "Juste parler",
     "talkDesc": "Profond ou léger, sans pression",
     "findCta": "Trouver quelqu'un",
-    "comingSoon": "Le matching arrive dans la prochaine mise à jour — ton mode est enregistré.",
     "keepNote": "Les chats disparaissent sauf si vous appuyez tous les deux sur Garder."
   },
   "chats": {
@@ -155,5 +154,74 @@
     "faith": "Foi",
     "languages": "Langues",
     "mentalHealth": "Santé mentale"
+  },
+  "chat": {
+    "searchingTitle": "On cherche quelqu'un…",
+    "searchingBody": "On cherche d'abord des personnes qui partagent tes centres d'intérêt et tes langues.",
+    "waited": "{seconds} s",
+    "cancel": "Annuler",
+    "ephemeralNote": "Ce chat disparaît sauf si vous appuyez tous les deux sur Garder.",
+    "keepSoon": "Garder arrive dans la prochaine mise à jour.",
+    "placeholder": "Écris un message…",
+    "send": "Envoyer",
+    "typing": "{name} écrit…",
+    "seen": "Vu",
+    "icebreaker": "Brise-glace",
+    "next": "Suivant",
+    "leaveTitle": "Quitter ce chat ?",
+    "leaveBody": "Il n'a pas été gardé : toute la conversation disparaîtra pour de bon.",
+    "leaveConfirm": "Quitter",
+    "stay": "Rester",
+    "endedTitle": "Chat terminé",
+    "endedSkipped": "{name} est passé à quelqu'un d'autre.",
+    "endedLeft": "{name} a quitté le chat.",
+    "endedDisconnected": "{name} a perdu la connexion.",
+    "endedYou": "Tu as quitté le chat.",
+    "deletedNote": "Les messages de ce chat ont été supprimés.",
+    "findNew": "Trouver quelqu'un d'autre",
+    "changeMode": "Changer de mode",
+    "reply": "Répondre",
+    "replyingTo": "Réponse à {name}",
+    "you": "Toi",
+    "sharedInterests": "Vous aimez tous les deux",
+    "viewProfile": "Voir le profil",
+    "close": "Fermer",
+    "sendFailed": "Non envoyé. Touche pour réessayer.",
+    "reconnecting": "Reconnexion…",
+    "tooMany": "Doucement 🙂",
+    "matchedWith": "Tu es en chat avec",
+    "sayHi": "Dis bonjour 👋 ou envoie un brise-glace.",
+    "icebreakers": {
+      "friends": {
+        "0": "Quelle est la meilleure chose qui t'est arrivée cette semaine ?",
+        "1": "Si tu pouvais vivre un an dans n'importe quelle ville, ce serait laquelle ?",
+        "2": "Quelle chanson écoutes-tu en boucle en ce moment ?",
+        "3": "Quel loisir aimerais-tu commencer ?",
+        "4": "Avis tranché : quel plat est surcoté ?",
+        "5": "Quelle est la chose la plus drôle que tu as vue en ligne récemment ?",
+        "6": "Vacances à la plage ou aventure en montagne ?",
+        "7": "Dans quoi es-tu bizarrement doué·e ?"
+      },
+      "dating": {
+        "0": "À quoi ressemble ton premier rendez-vous idéal ?",
+        "1": "Quelle est la chose la plus spontanée que tu aies faite ?",
+        "2": "Quel petit détail te fait sourire instantanément ?",
+        "3": "Plutôt lève-tôt ou couche-tard ?",
+        "4": "Quel est ton langage de l'amour ?",
+        "5": "Quel signe positif remarques-tu toujours chez quelqu'un ?",
+        "6": "Si on était en rendez-vous maintenant, on serait où ?",
+        "7": "Quel est le plus beau compliment qu'on t'ait fait ?"
+      },
+      "talk": {
+        "0": "Sur quoi as-tu changé d'avis récemment ?",
+        "1": "À quoi ressemble ta journée parfaite ?",
+        "2": "Quel rêve n'as-tu confié qu'à peu de gens ?",
+        "3": "Quel est le meilleur conseil qu'on t'ait donné ?",
+        "4": "Qu'est-ce qui t'occupe l'esprit aujourd'hui ?",
+        "5": "Que dirais-tu à ton toi plus jeune ?",
+        "6": "Qu'est-ce qui te fait te sentir le plus toi-même ?",
+        "7": "Quelle question aimerais-tu qu'on te pose plus souvent ?"
+      }
+    }
   }
 }

@@ -6,9 +6,9 @@ FoundYou is a global, mobile-first stranger-chat app for friendship, dating and 
 Get matched 1:1 with a random person. If you **both** tap **Keep**, the chat becomes a
 permanent DM you can find again by username. Otherwise it disappears.
 
-> Status: **M1 complete**: project setup, design system, branding, 6 languages (incl. Arabic RTL),
-> accounts with an 18+ gate, profiles, full database schema + RLS.
-> Next: **M2**, mode-based random matching + ephemeral chat.
+> Status: **M2 complete**: random matching by mode (Friends / Dating / Just Talk) and live,
+> disappearing chats with typing, seen receipts, reactions, replies and icebreakers in 6 languages.
+> Next: **M3**, mutual Keep → permanent DMs, connections and search.
 
 ## Stack
 
@@ -23,7 +23,10 @@ pnpm dev            # http://localhost:3000
 ```
 
 With no Supabase keys set, the app runs in **demo mode**: accounts and profiles are stored in
-`.data/demo-db.json` and a yellow banner says so. Great for clicking around and designing.
+`.data/demo-db.json`, matching and chat run in memory, and a yellow banner says so.
+
+**Try matching on your own:** open the app in two different browsers (or one normal + one private
+window), sign up as two users, pick the same mode and tap **Find someone** in both.
 
 ## Connect Supabase
 
@@ -43,6 +46,15 @@ Supabase → Authentication → Providers → Google → add your Google OAuth c
 Add `https://YOUR-DOMAIN/auth/callback` to the redirect allow-list, then set
 `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=1`. Google users pick a username and pass the 18+ gate on first sign-in.
 
+## Connect Upstash Redis (needed for matching in production)
+
+1. Create a Redis database at [upstash.com](https://upstash.com) (pick the region closest to your Vercel region).
+2. Copy the **REST URL** and **REST token** into `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`.
+3. Supabase → **SQL Editor** → run `supabase/migrations/20261210000002_realtime.sql`
+   (lets each user receive events on their own private channel only).
+
+Production refuses to start matching without Redis: an in-memory queue can't pair users across serverless instances.
+
 ## Deploy to Vercel
 
 1. Import the GitHub repo in Vercel (framework: Next.js, defaults are fine).
@@ -56,20 +68,23 @@ Add `https://YOUR-DOMAIN/auth/callback` to the redirect allow-list, then set
 | `pnpm dev` | Dev server |
 | `pnpm build` / `pnpm start` | Production build / serve |
 | `pnpm lint` · `pnpm typecheck` | ESLint · TypeScript |
-| `pnpm test` | Unit tests (validation, age gate, translations parity) |
+| `pnpm test` | Unit tests (validation, age gate, translation parity, matching rules). With `REDIS_URL` set, the matching rules also run against real Redis |
 | `pnpm test:db` | Applies migrations to a throwaway Postgres DB and runs the RLS test suite. Needs `DATABASE_URL` pointing at any Postgres 15+ (e.g. `postgres://postgres@localhost:5432/postgres`) |
 
 ## How privacy is enforced
 
-- **Random chats are ephemeral.** Message text lives only in Redis with a TTL and is copied to Postgres
-  only when both people tap Keep (M2/M3).
+- **Random chats are ephemeral.** Message text lives only in Redis (30-minute TTL) and is deleted the moment
+  a chat ends. Postgres only records that a chat happened (who, mode, when), never what was said. M3 will
+  copy a chat to Postgres only when both people tap Keep.
+- **Atomic matching.** Pairing runs as a single Redis Lua script, so nobody can land in two chats at once.
+- **Private realtime channels.** Each user can only listen on their own channel; only the server publishes.
 - **No DM without mutual Keep.** Threads/messages are guarded by Row Level Security, not just app code.
 - **Search only finds your connections.** There is no public user directory.
 - **18+ only.** Date of birth is required, checked on the server and in the database, and never shown.
 - **Private data stays private.** DOB and dating preferences live in `profile_private`, readable only by
   the owner. Not even admins can read it through the API.
 
-See `supabase/tests/01_rls.test.sql`: 41 checks covering all of the above.
+See `supabase/tests/`: 43 SQL checks, plus `tests/unit/match-store.test.ts` for the matching rules.
 
 ## Project layout
 
@@ -82,13 +97,16 @@ src/app/[locale]/         Pages: landing, (auth), onboarding, (app)/match|chats|
 src/components/           UI components + forms
 src/lib/                  Shared constants, validation (Zod), helpers
 src/server/               Server-only: backend (Supabase | demo), actions, rate limiting
+src/server/match/         Matching engine: Redis Lua scripts + in-memory store (same rules, contract-tested)
+src/server/chat/          Chat service behind /api/chat/[action]
+src/components/chat/      Chat screen: searching, room, bubbles, dialogs
 tests/unit/               Vitest
 ```
 
 ## Roadmap
 
 - [x] **M1**: Setup, design tokens, branding, i18n, auth, 18+ gate, profiles
-- [ ] **M2**: Mode-based random matching + ephemeral chat
+- [x] **M2**: Mode-based random matching + ephemeral chat
 - [ ] **M3**: Mutual Keep, Connections, DMs, search
 - [ ] **M4**: Safety: AI moderation, reports, blocks, rate limits, admin dashboard
 - [ ] **M5**: Push notifications, PWA install, translation, legal pages, polish, deploy

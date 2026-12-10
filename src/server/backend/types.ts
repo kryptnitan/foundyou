@@ -29,6 +29,11 @@ export type PrivateProfile = {
 
 export type SessionUser = { id: string };
 
+/** What a chat partner may see. Never includes DOB, gender, dating prefs or status. */
+export type PublicProfile = Pick<
+  Profile, "id" | "username" | "avatar_emoji" | "avatar_color" | "bio" | "country" | "interests" | "languages"
+>;
+
 export type Result<T = void> = { ok: true; data: T } | { ok: false; error: FormErrorCode | "usernameCooldown" };
 
 /** Everything the app needs from auth + profile storage. Two implementations: Supabase and Demo. */
@@ -47,4 +52,8 @@ export interface Backend {
   updateDatingPrefs(userId: string, input: DatingPrefsInput): Promise<Result>;
   setLastMode(userId: string, mode: Mode): Promise<Result>;
   googleSignInUrl(redirectTo: string): Promise<string | null>;
+  /** Partner card in a chat. Callers must have verified the viewer is in a session with `userId`. */
+  getPublicProfile(userId: string): Promise<PublicProfile | null>;
+  recordSessionStart(s: { id: string; mode: Mode; a: string; b: string; startedAt: number }): Promise<void>;
+  recordSessionEnd(id: string, endedBy: string | null, reason: "skipped" | "left" | "disconnected"): Promise<void>;
 }

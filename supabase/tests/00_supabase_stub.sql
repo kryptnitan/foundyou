@@ -16,3 +16,13 @@ grant execute on function auth.uid() to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
 alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+
+-- Realtime stub (Supabase provides the real one)
+create schema if not exists realtime;
+create table if not exists realtime.messages (id bigserial primary key, topic text, extension text, payload jsonb);
+create or replace function realtime.topic() returns text language sql stable as $$
+  select nullif(current_setting('realtime.topic', true), '')
+$$;
+grant usage on schema realtime to anon, authenticated, service_role;
+grant select, insert on realtime.messages to authenticated;
+grant execute on function realtime.topic() to authenticated;

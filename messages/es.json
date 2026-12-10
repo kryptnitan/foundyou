@@ -83,7 +83,6 @@
     "talkTitle": "Solo hablar",
     "talkDesc": "Profundo o random, sin presión",
     "findCta": "Encontrar a alguien",
-    "comingSoon": "El matching llega en la próxima actualización — tu modo quedó guardado.",
     "keepNote": "Los chats desaparecen a menos que los dos toquen Guardar."
   },
   "chats": {
@@ -155,5 +154,74 @@
     "faith": "Fe",
     "languages": "Idiomas",
     "mentalHealth": "Salud mental"
+  },
+  "chat": {
+    "searchingTitle": "Buscando a alguien…",
+    "searchingBody": "Primero buscamos personas que compartan tus intereses e idiomas.",
+    "waited": "{seconds} s",
+    "cancel": "Cancelar",
+    "ephemeralNote": "Este chat desaparece a menos que los dos toquen Guardar.",
+    "keepSoon": "Guardar llega en la próxima actualización.",
+    "placeholder": "Escribe un mensaje…",
+    "send": "Enviar",
+    "typing": "{name} está escribiendo…",
+    "seen": "Visto",
+    "icebreaker": "Rompehielos",
+    "next": "Siguiente",
+    "leaveTitle": "¿Salir de este chat?",
+    "leaveBody": "No se ha guardado, así que toda la conversación desaparecerá para siempre.",
+    "leaveConfirm": "Salir",
+    "stay": "Quedarme",
+    "endedTitle": "Chat terminado",
+    "endedSkipped": "{name} pasó a otra persona.",
+    "endedLeft": "{name} salió del chat.",
+    "endedDisconnected": "{name} perdió la conexión.",
+    "endedYou": "Saliste del chat.",
+    "deletedNote": "Los mensajes de este chat se han borrado.",
+    "findNew": "Encontrar a alguien nuevo",
+    "changeMode": "Cambiar modo",
+    "reply": "Responder",
+    "replyingTo": "Respondiendo a {name}",
+    "you": "Tú",
+    "sharedInterests": "A los dos les gusta",
+    "viewProfile": "Ver perfil",
+    "close": "Cerrar",
+    "sendFailed": "No enviado. Toca para reintentar.",
+    "reconnecting": "Reconectando…",
+    "tooMany": "Más despacio 🙂",
+    "matchedWith": "Estás chateando con",
+    "sayHi": "Saluda 👋 o envía un rompehielos.",
+    "icebreakers": {
+      "friends": {
+        "0": "¿Qué es lo mejor que te pasó esta semana?",
+        "1": "Si pudieras vivir un año en cualquier ciudad, ¿cuál sería?",
+        "2": "¿Qué canción no paras de escuchar últimamente?",
+        "3": "¿Qué hobby te gustaría empezar?",
+        "4": "Opinión polémica: ¿qué comida está sobrevalorada?",
+        "5": "¿Qué es lo más gracioso que has visto en internet hace poco?",
+        "6": "¿Playa o aventura en la montaña?",
+        "7": "¿En qué eres extrañamente bueno?"
+      },
+      "dating": {
+        "0": "¿Cómo sería tu primera cita perfecta?",
+        "1": "¿Qué es lo más espontáneo que has hecho?",
+        "2": "¿Qué pequeño detalle te hace sonreír al instante?",
+        "3": "¿Madrugador o noctámbulo?",
+        "4": "¿Cuál es tu lenguaje del amor?",
+        "5": "¿Qué señal positiva notas siempre en alguien?",
+        "6": "Si estuviéramos en una cita ahora, ¿dónde estaríamos?",
+        "7": "¿Cuál es el mejor cumplido que te han hecho?"
+      },
+      "talk": {
+        "0": "¿Sobre qué has cambiado de opinión hace poco?",
+        "1": "¿Cómo es tu día perfecto?",
+        "2": "¿Qué sueño le has contado a poca gente?",
+        "3": "¿Cuál es el mejor consejo que te han dado?",
+        "4": "¿Qué tienes en mente hoy?",
+        "5": "Si pudieras hablar con tu yo más joven, ¿qué le dirías?",
+        "6": "¿Qué te hace sentir más tú?",
+        "7": "¿Qué pregunta te gustaría que te hicieran más?"
+      }
+    }
   }
 }

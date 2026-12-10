@@ -183,4 +183,15 @@ export const demoBackend: Backend = {
   async googleSignInUrl() {
     return null; // Google sign-in needs Supabase.
   },
+
+  async getPublicProfile(userId) {
+    const p = load().profiles.find((x) => x.id === userId);
+    if (!p) return null;
+    const { id, username, avatar_emoji, avatar_color, bio, country, interests, languages } = p;
+    return { id, username, avatar_emoji, avatar_color, bio, country, interests, languages };
+  },
+
+  // Demo mode keeps no session history (matches live only in memory).
+  async recordSessionStart() {},
+  async recordSessionEnd() {},
 };
